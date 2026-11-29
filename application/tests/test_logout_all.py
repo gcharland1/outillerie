@@ -1,4 +1,6 @@
-from app import mail
+from sqlalchemy import update as sa_update
+
+from app import mail, profile
 from app.extensions import db
 from models.user import User
 from tests.conftest import (
@@ -114,6 +116,29 @@ def test_deleted_account_is_not_changed(mock_app, client, user):
     assert response.headers["Location"].startswith("/login")
     with mock_app.app_context():
         assert db.session.get(User, user_id_in(mock_app, user)).session_version == 0
+
+
+def test_account_deleted_during_the_request_is_not_changed(
+    monkeypatch, mock_app, client, user, mail_outbox
+):
+    login(client, user)
+    user_id = user_id_in(mock_app, user)
+    real_update = profile.update
+
+    def delete_then_update(entity):
+        db.session.execute(
+            sa_update(User).where(User.id == user_id).values(deleted_at=db.func.now())
+        )
+        return real_update(entity)
+
+    monkeypatch.setattr(profile, "update", delete_then_update)
+
+    response = client.post("/profile/logout-all")
+
+    assert response.headers["Location"].startswith("/login")
+    assert session_version(mock_app, user) == 0
+    assert mail_outbox == []
+    assert not is_recognized(client)
 
 
 def test_get_with_parameters_logs_nothing_out(mock_app, logged_in_client, user):
