@@ -59,7 +59,7 @@ docker compose -p outillerie-prod exec -T db \
   sh -c 'pg_restore --clean --if-exists -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
   < "../$(basename "$PWD")-deploiement/sauvegardes/<horodatage>-installation.dump"
 git checkout <commit d'avant>
-docker compose -p outillerie-prod up -d --wait --build
+docker compose -p outillerie-prod up -d --remove-orphans --wait --build
 ```
 
 Le commit amorcé doit rester un ancêtre de `main` : amorcer sur une branche puis la fusionner par
@@ -90,7 +90,7 @@ Depuis le checkout ; `etat.json` et `sauvegardes/` sont dans `<checkout>-deploie
   docker compose -p outillerie-prod exec -T db \
     sh -c 'pg_restore --clean --if-exists -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
     < "../$(basename "$PWD")-deploiement/sauvegardes/<fichier>.dump"
-  docker compose -p outillerie-prod up -d --wait --no-build
+  docker compose -p outillerie-prod up -d --remove-orphans --wait --no-build
   ```
 
 - Désactiver : `sudo systemctl disable --now outillerie-deploiement.timer` ; la pile continue de

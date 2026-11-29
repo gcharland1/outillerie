@@ -13,10 +13,11 @@ Voir [proposal.md](proposal.md) et [questions.md](questions.md).
 ## Decisions
 
 `up()` ajoute `--remove-orphans` à ses options : la montée et le retour arrière passent par elle.
-L'amorçage d'`installer.sh` reçoit la même option.
+L'amorçage d'`installer.sh` et les commandes manuelles de `deploiement/README.md` reçoivent la même
+option.
 
 ## Risks / Trade-offs
 
 - La copie installée ne change qu'à la relance d'`installer.sh` : étape manuelle de l'utilisateur,
   précondition au merge des notifications.
-- Un conteneur lancé à la main dans le projet Compose `outillerie` serait retiré au déploiement suivant.
+- Un conteneur lancé à la main dans le projet Compose `outillerie-prod` serait retiré au déploiement suivant.

@@ -8,6 +8,6 @@ le merge du service planifié.
 | # | Question | Réponse | Source | Décidé par |
 |---|----------|---------|--------|------------|
 | 1 | Ordre de mise en production | Cette PR d'abord ; l'utilisateur la merge, puis relance `deploiement/installer.sh` ; le changement des notifications ne se merge qu'ensuite | Réponse de l'utilisateur (session du 2026-11-29) | utilisateur |
-| 2 | Où ajouter l'option | Dans `up()` de `deployer.py`, qui sert à la montée et au retour arrière, et à l'amorçage d'`installer.sh` | `deploiement/deployer.py:183-185,291` ; `installer.sh:72` | dépôt |
+| 2 | Où ajouter l'option | Dans `up()` de `deployer.py`, qui sert à la montée et au retour arrière, et à l'amorçage d'`installer.sh`, ainsi qu'aux deux commandes manuelles de `deploiement/README.md` (retour après un amorçage raté, restauration d'une sauvegarde) | `deploiement/deployer.py:183-187,293` ; `installer.sh:73` | dépôt |
 | 3 | Effet aujourd'hui | Aucun : la pile ne compte que `app` et `db`, présents dans toutes les versions | `compose.yaml` | dépôt |
 | 4 | ADR | Aucun nouveau : l'option est consignée par l'ADR 0030 du changement des notifications ; ici, un détail du script de l'ADR 0017 | ADR 0017 | convention |
