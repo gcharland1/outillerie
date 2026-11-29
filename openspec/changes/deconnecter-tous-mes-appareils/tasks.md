@@ -8,7 +8,7 @@
 
 ## 2. Règle
 
-- [x] 2.1 `.claude/rules/templates.md` : toute action irréversible ou dangereuse passe par une page de confirmation
+- [x] 2.1 `.claude/rules/templates.md` : une action dangereuse (retrait, annulation, suppression, effacement, déconnexion de tous les appareils) passe par une page de confirmation
 
 ## 3. Fin
 

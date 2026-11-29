@@ -17,7 +17,7 @@ Décisions et sources dans [questions.md](questions.md). ADR suivis : 0001, 0012
   du compte deviennent invalides, appareil courant compris, qui arrive sur
   `/logged-out?reason=all-devices`.
 - Un avis sans lien part à l'adresse du compte, si elle est confirmée ; un échec d'envoi ne bloque rien.
-- Règle des gabarits : toute action irréversible ou dangereuse passe par une page de confirmation.
+- Règle des gabarits : une action dangereuse (retrait, annulation, suppression, effacement, déconnexion de tous les appareils) passe par une page de confirmation.
 
 Hors périmètre : changement et réinitialisation du mot de passe (issue à ouvrir à part).
 

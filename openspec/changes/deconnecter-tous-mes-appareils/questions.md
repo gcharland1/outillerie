@@ -7,7 +7,7 @@ Entrées : l'issue et son dernier commentaire de tri (`understood`), qui tranche
 |---|----------|---------|--------|------------|
 | 1 | Rôle du courriel ? | Avis « tous vos appareils ont été déconnectés » à l'adresse du compte, sans lien ni jeton ; un échec d'envoi ne bloque pas l'action | Réponse de l'utilisateur sur #61 | utilisateur |
 | 2 | Page de confirmation ? | Oui : GET qui affiche, POST qui agit | Réponse de l'utilisateur sur #61 | utilisateur |
-| 3 | Règle des gabarits ? | Toute action irréversible ou dangereuse passe par une page de confirmation, cette action en exemple | Réponse de l'utilisateur sur #61 | utilisateur |
+| 3 | Règle des gabarits ? | Une action dangereuse (retrait, annulation, suppression, effacement, déconnexion de tous les appareils) passe par une page de confirmation ; « Refuser » et « Pas reçu » disent non sans rien détruire et n'en ont pas (ADR 0022) | Réponse de l'utilisateur sur #61, précisée en session après le blocage | utilisateur |
 | 4 | Redemander le mot de passe ? | Non | Réponse de l'utilisateur sur #61 | utilisateur |
 | 5 | Changement ou réinitialisation du mot de passe ? | Hors périmètre ; la spec note qu'une future fonction de mot de passe devra aussi faire tourner la version | Réponse de l'utilisateur sur #61 | utilisateur |
 | 6 | Où placer l'action ? | Une carte « Déconnecter tous mes appareils » sur « Mon profil », avant « Supprimer mon compte » | `.claude/rules/templates.md` ; tri de #61 | convention |
