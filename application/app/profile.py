@@ -33,8 +33,7 @@ MISMATCH = "Le nom ou le mot de passe ne correspond pas"
 LOGGED_OUT_SUBJECT = "Vos appareils ont été déconnectés"
 LOGGED_OUT_BODY = (
     "Bonjour {name},\n\n"
-    "Tous les appareils connectés à votre compte L'Outillerie viennent d'être déconnectés, "
-    "à votre demande.\n\n"
+    "Tous les appareils connectés à votre compte L'Outillerie viennent d'être déconnectés.\n\n"
     "Si vous n'êtes pas à l'origine de cette demande, quelqu'un a pu utiliser l'un de vos "
     "appareils connectés.\n"
 )
@@ -133,14 +132,15 @@ def logout_all():
         update(User)
         .where(User.id == current_user.id, User.deleted_at.is_(None))
         .values(session_version=User.session_version + 1)
+        .returning(User.email, User.first_name, User.email_confirmed_at)
         .execution_options(synchronize_session=False)
     )
+    account = result.one_or_none()
     db.session.commit()
-    if result.rowcount == 0:
+    if account is None:
         logout_user()
         return redirect(url_for("auth.login"))
-    account = db.session.get(User, current_user.id)
-    if account.email_confirmed:
+    if account.email_confirmed_at is not None:
         body = LOGGED_OUT_BODY.format(name=account.first_name)
         mail.send(account.email, LOGGED_OUT_SUBJECT, body)
     auth.end_session()

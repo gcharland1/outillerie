@@ -32,6 +32,7 @@ def test_card_precedes_the_deletion(logged_in_client):
     text = page_text(logged_in_client.get("/profile"))
 
     assert text.index(CARD) < text.index("<h3>Supprimer mon compte</h3>")
+    assert "Ferme votre session sur tous vos appareils, celui-ci compris." in text
     assert '<a class="button error" href="/profile/logout-all">' in text
 
 
@@ -52,10 +53,11 @@ def test_confirmation_page_logs_nothing_out(mock_app, client, user):
     assert session_version(mock_app, user) == 0
 
 
-def test_visitor_is_sent_to_login(client):
+def test_visitor_is_sent_to_login(mock_app, client, user):
     for response in (client.get("/profile/logout-all"), client.post("/profile/logout-all")):
         assert response.status_code == 302
         assert response.headers["Location"].startswith("/login")
+    assert session_version(mock_app, user) == 0
 
 
 # Effet
@@ -89,7 +91,9 @@ def test_current_device_is_logged_out_with_a_notice(mock_app, client, user):
     assert response.headers["Location"] == "/logged-out?reason=all-devices"
     assert remember_cookie_header(response).startswith("remember_token=;")
     assert remember_cookie(client) is None
-    assert NOTICE in page_text(client.get("/logged-out?reason=all-devices"))
+    text = page_text(client.get("/logged-out?reason=all-devices"))
+    assert NOTICE in text
+    assert '<a class="button primary" href="/login">Se reconnecter</a>' in text
     assert not is_recognized(client)
 
 
