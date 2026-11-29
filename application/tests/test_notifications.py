@@ -561,3 +561,72 @@ def test_sigterm_stops_the_loop_command(mock_app, monkeypatch):
 
     assert result.exit_code == 0
     assert signal.SIGTERM in handlers
+
+
+def test_failed_send_now_is_recorded_and_counted(mock_app, ids, monkeypatch):
+    monkeypatch.setattr(mail, "send", lambda *args: False)
+
+    with mock_app.app_context():
+        sent = notifications.send_now(
+            notifications.EMAIL_CONFIRMATION, ids["alice"], "alice@example.com", "Sujet", "Corps"
+        )
+        attempts = db.session.get(EmailQuota, catalog.site_today()).attempts
+
+    assert sent is False
+    assert attempts == 1
+    assert queued(mock_app) == [("email_confirmation", ids["alice"], OutgoingStatus.FAILED)]
+
+
+def test_logout_all_notice_is_counted(mock_app, ids, mail_outbox):
+    login(mock_app.test_client(), "alice@example.com").post("/profile/logout-all")
+
+    with mock_app.app_context():
+        assert db.session.get(EmailQuota, catalog.site_today()).attempts == 1
+    assert queued(mock_app) == [("logout_all_notice", ids["alice"], OutgoingStatus.SENT)]
+    assert "List-Unsubscribe" not in mail_outbox[-1]
+
+
+def test_abandoned_notice_does_not_hold_back_the_next(mock_app, ids, as_alice, as_bob):
+    enable(mock_app, ids["bob"], "contact_requested")
+    as_alice.post("/contacts/requests", data={"recipient_id": ids["bob"]})
+    with mock_app.app_context():
+        request_id = db.session.scalar(select(ContactRequest.id))
+    as_bob.post(f"/contacts/requests/{request_id}/refuse")
+    run_pass(mock_app)
+
+    as_alice.post("/contacts/requests", data={"recipient_id": ids["bob"]})
+
+    assert [row[2] for row in notices(mock_app)] == [
+        OutgoingStatus.ABANDONED,
+        OutgoingStatus.PENDING,
+    ]
+
+
+def test_expired_request_abandons_its_notice(mock_app, contacts, as_alice, monkeypatch):
+    enable(mock_app, contacts["bob"], "loan_requested")
+    request_drill(mock_app, as_alice, contacts["bob"])
+    monkeypatch.setattr(catalog, "site_today", lambda: TODAY + timedelta(days=2))
+
+    run_pass(mock_app)
+
+    assert notices(mock_app) == [("loan_requested", contacts["bob"], OutgoingStatus.ABANDONED)]
+
+
+def test_broken_row_is_failed_and_the_queue_moves_on(mock_app, contacts, as_alice, monkeypatch):
+    enable(mock_app, contacts["bob"], "loan_requested")
+    request_drill(mock_app, as_alice, contacts["bob"], "Perceuse")
+    request_drill(mock_app, as_alice, contacts["bob"], "Scie")
+    real_render = notifications._render
+    calls = []
+
+    def break_first(row, recipient):
+        calls.append(row.id)
+        if len(calls) == 1:
+            raise RuntimeError
+        return real_render(row, recipient)
+
+    monkeypatch.setattr(notifications, "_render", break_first)
+
+    run_pass(mock_app)
+
+    assert [row[2] for row in notices(mock_app)] == [OutgoingStatus.FAILED, OutgoingStatus.SENT]

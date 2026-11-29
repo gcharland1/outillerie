@@ -209,11 +209,13 @@ def delete_account():
         )
     )
     db.session.execute(delete(NotificationPreference).where(NotificationPreference.user_id == me))
-    db.session.execute(
-        delete(OutgoingEmail).where(
-            OutgoingEmail.recipient_id == me, OutgoingEmail.status == OutgoingStatus.PENDING
-        )
+    # A row the sending service holds is skipped: it abandons it once this deletion commits.
+    pending = (
+        select(OutgoingEmail.id)
+        .where(OutgoingEmail.recipient_id == me, OutgoingEmail.status == OutgoingStatus.PENDING)
+        .with_for_update(skip_locked=True)
     )
+    db.session.execute(delete(OutgoingEmail).where(OutgoingEmail.id.in_(pending)))
     account = db.session.get(User, me)
     account.email = None
     account.address = None

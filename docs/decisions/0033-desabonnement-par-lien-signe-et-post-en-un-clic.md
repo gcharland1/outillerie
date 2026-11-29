@@ -37,3 +37,5 @@ répond à l'attente des messageries.
 * Bon, parce qu'un destinataire se désabonne en un geste, même déconnecté.
 * Mauvais, parce qu'un lien transféré permet à un tiers de couper cet avis, sans autre effet.
 * Mauvais, parce qu'un changement de `FLASK_SECRET_KEY` invalide tous les liens déjà envoyés.
+* Mauvais, parce que la charge du jeton est signée, pas chiffrée : le courriel s'y lit, comme dans le
+  lien de confirmation (ADR 0027), et le lien peut passer par les journaux d'intermédiaires.

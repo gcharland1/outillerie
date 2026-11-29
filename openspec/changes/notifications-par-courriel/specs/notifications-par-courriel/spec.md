@@ -94,7 +94,7 @@ resoumise sur un état déjà changé MUST NOT donner d'avis.
 
 ### Requirement: Avis devenu caduc
 À l'envoi, un avis qui appelle une action SHALL être abandonné si son objet n'est plus dans l'état qui
-l'a motivé : demande de prêt qui n'est plus en attente, remise ou retour qui n'est plus à confirmer,
+l'a motivé : demande de prêt qui n'est plus en attente ou a expiré, remise ou retour qui n'est plus à confirmer,
 demande de contact qui n'existe plus. Les autres avis partent.
 
 #### Scenario: Demande retirée avant l'envoi
@@ -104,7 +104,8 @@ demande de contact qui n'existe plus. Les autres avis partent.
 ### Requirement: Un avis par jour pour la même chose
 Le système MUST NOT inscrire un second avis du même type, causé par le même compte, vers le même
 destinataire, pour le même objet (le même outil pour un prêt, la même paire de comptes pour un
-contact) moins de 24 heures après le premier. L'action reste faite.
+contact) moins de 24 heures après le premier, sauf si le premier a été abandonné sans partir. L'action
+reste faite.
 
 #### Scenario: Demandes de contact répétées
 - **WHEN** Alice envoie une demande de contact à Bob, Bob la refuse, et Alice la renvoie une heure plus tard

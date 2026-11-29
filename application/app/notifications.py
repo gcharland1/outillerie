@@ -127,6 +127,7 @@ def enqueue(kind, recipient_id, actor_id, loan=None, contact_request_id=None):
                 OutgoingEmail.actor_id == actor_id,
                 OutgoingEmail.recipient_id == recipient_id,
                 OutgoingEmail.tool_id.is_not_distinct_from(tool_id),
+                OutgoingEmail.status != OutgoingStatus.ABANDONED,
                 OutgoingEmail.created_at > func.now() - REPEAT_WINDOW,
             )
         )
@@ -219,21 +220,28 @@ def _send_next():
     if row is None:
         db.session.rollback()
         return None
-    recipient = db.session.scalar(
-        select(User).where(User.id == row.recipient_id).with_for_update(read=True)
-    )
-    if not _deliverable(row, recipient):
-        row.status, row.finished_at = OutgoingStatus.ABANDONED, func.now()
+    row_id = row.id
+    try:
+        recipient = db.session.scalar(
+            select(User).where(User.id == row.recipient_id).with_for_update(read=True)
+        )
+        if not _deliverable(row, recipient):
+            row.status, row.finished_at = OutgoingStatus.ABANDONED, func.now()
+            db.session.commit()
+            return 0
+        if _count_attempt() > QUEUE_DAILY_LIMIT:
+            db.session.rollback()
+            return None
+        row.attempts += 1
+        row.next_attempt_at = func.now() + RETRY_DELAY
+        message = _render(row, recipient)
+        attempts = row.attempts
         db.session.commit()
-        return 0
-    if _count_attempt() > QUEUE_DAILY_LIMIT:
+    except Exception:  # noqa: BLE001 - one broken row must not block the queue behind it
         db.session.rollback()
-        return None
-    row.attempts += 1
-    row.next_attempt_at = func.now() + RETRY_DELAY
-    message = _render(row, recipient)
-    row_id, attempts = row.id, row.attempts
-    db.session.commit()
+        current_app.logger.exception("Avis %s impossible à préparer", row_id)
+        _finish(row_id, OutgoingStatus.FAILED)
+        return 0
 
     # No lock is held while talking to the SMTP server; the row waits RETRY_DELAY meanwhile.
     sent = mail.send(*message)
@@ -243,13 +251,17 @@ def _send_next():
         status = OutgoingStatus.FAILED
     else:
         return 0
+    _finish(row_id, status)
+    return 1 if sent else 0
+
+
+def _finish(row_id, status):
     db.session.execute(
         update(OutgoingEmail)
         .where(OutgoingEmail.id == row_id)
         .values(status=status, finished_at=func.now())
     )
     db.session.commit()
-    return 1 if sent else 0
 
 
 def _deliverable(row, recipient):
@@ -258,6 +270,10 @@ def _deliverable(row, recipient):
     if row.kind not in enabled_kinds(recipient.id):
         return False
     awaited = KINDS[row.kind].awaited_status
+    if awaited == LoanStatus.REQUESTED:
+        return db.session.scalar(
+            select(exists().where(Loan.id == row.loan_id, catalog.pending_request()))
+        )
     if awaited is not None:
         return db.session.get(Loan, row.loan_id).status == awaited
     if row.kind == "contact_requested":

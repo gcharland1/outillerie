@@ -9,6 +9,7 @@ from app.extensions import db
 from app.mail import mask_confirmation_tokens
 from models import NotificationPreference, OutgoingEmail, User
 from tests.conftest import USER_PASSWORD, login, token_in, user_id_in
+from tests.factories import make_contact_request
 from tests.test_session import page_text
 
 
@@ -332,3 +333,11 @@ def test_login_keeps_the_page_after_a_failure(client, user):
         "/login", data={"email": user, "password": USER_PASSWORD, "next": "/preferences"}
     )
     assert response.headers["Location"] == "/preferences"
+
+
+def test_badge_adds_to_a_pending_contact_request(mock_app, client, user, bob):
+    never_seen(mock_app, bob)
+    with mock_app.app_context():
+        make_contact_request(user_id_in(mock_app, user), user_id_in(mock_app, bob))
+
+    assert badges(page_text(login(client, bob).get("/")))[0] == "2"
