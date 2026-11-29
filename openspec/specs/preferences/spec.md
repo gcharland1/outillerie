@@ -1,7 +1,8 @@
 # preferences Specification
 
 ## Purpose
-TBD - created by archiving change notifications-par-courriel. Update Purpose after archive.
+Page « Préférences » de l'utilisateur connecté : choix des notifications par courriel, entrée du menu
+du compte et sa pastille (ADR 0032).
 
 ## Requirements
 

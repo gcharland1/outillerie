@@ -1,7 +1,8 @@
 # notifications-par-courriel Specification
 
 ## Purpose
-TBD - created by archiving change notifications-par-courriel. Update Purpose after archive.
+Avis de prêt et de contact envoyés par courriel aux comptes qui les ont choisis : file d'envoi,
+quota quotidien, service planifié et désabonnement par type (ADR 0029 à 0033).
 
 ## Requirements
 
