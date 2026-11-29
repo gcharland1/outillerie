@@ -150,14 +150,29 @@ def count_upcoming_acceptances(*conditions):
     return _count(upcoming_acceptance(), *conditions)
 
 
-def cancel_unstarted_loans(*conditions):
-    """Cancels unexpired requests and acceptances meeting these conditions; the caller commits"""
+def cancel_unstarted_loans(*conditions, actor_id):
+    """Cancels unexpired requests and acceptances meeting these conditions, and queues their
+    notice to whichever party did not cause it; the caller commits"""
+    from app import notifications
+
+    loans = db.session.scalars(
+        select(Loan)
+        .where(or_(pending_request(), upcoming_acceptance()), *conditions)
+        .order_by(Loan.id)
+        .with_for_update(of=Loan)
+    ).all()
+    if not loans:
+        return
     db.session.execute(
         update(Loan)
-        .where(or_(pending_request(), upcoming_acceptance()), *conditions)
+        .where(Loan.id.in_([loan.id for loan in loans]))
         .values(status=LoanStatus.CANCELED)
         .execution_options(synchronize_session=False)
     )
+    for loan in loans:
+        lender_id = loan.tool.owner_id
+        recipient_id = loan.borrower_id if lender_id == actor_id else lender_id
+        notifications.enqueue("loan_canceled", recipient_id, actor_id, loan=loan)
 
 
 def _count(*conditions):

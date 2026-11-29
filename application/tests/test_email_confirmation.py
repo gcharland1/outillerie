@@ -179,6 +179,9 @@ class FakeSmtp:
     def send_message(self, email, to_addrs):
         self.calls.append(("send", to_addrs))
 
+    def quit(self):
+        self.calls.append(("quit",))
+
     def close(self):
         self.calls.append(("close",))
 
@@ -204,15 +207,59 @@ def fake_smtp(mock_app, monkeypatch):
 def test_send_uses_smtp_with_the_configured_account(mock_app, fake_smtp, port, starttls):
     mock_app.config["SMTP_PORT"] = port
     with mock_app.app_context():
-        mail.send("alice@example.com", "Sujet", "Corps")
+        sent = mail.send("alice@example.com", "Sujet", "Corps")
 
+    assert sent is True
     assert fake_smtp[0].calls == [
         ("connect", "smtp.example.com", port),
         *starttls,
         ("login", "outillerie", "smtp-secret"),
         ("send", ["alice@example.com"]),
-        ("close",),
+        ("quit",),
     ]
+
+
+def test_refused_send_returns_false(mock_app, fake_smtp, monkeypatch):
+    def refuse(self, email, to_addrs):
+        raise smtplib.SMTPRecipientsRefused({})
+
+    monkeypatch.setattr(FakeSmtp, "send_message", refuse)
+    with mock_app.app_context():
+        sent = mail.send("alice@example.com", "Sujet", "Corps")
+
+    assert sent is False
+    assert fake_smtp[0].calls[-1] == ("close",)
+
+
+def test_failed_quit_after_acceptance_still_counts_as_sent(mock_app, fake_smtp, monkeypatch):
+    def break_quit(self):
+        raise smtplib.SMTPServerDisconnected
+
+    monkeypatch.setattr(FakeSmtp, "quit", break_quit)
+    with mock_app.app_context():
+        sent = mail.send("alice@example.com", "Sujet", "Corps")
+
+    assert sent is True
+    assert fake_smtp[0].calls[-2:] == [("send", ["alice@example.com"]), ("close",)]
+
+
+def test_connection_refused_returns_false(mock_app, fake_smtp, monkeypatch):
+    def refuse(host, port, timeout):
+        raise smtplib.SMTPConnectError(421, "refusé")
+
+    monkeypatch.setattr(smtplib, "SMTP", refuse)
+    with mock_app.app_context():
+        assert mail.send("alice@example.com", "Sujet", "Corps") is False
+
+
+def test_extra_headers_are_sent(mock_app, mail_outbox):
+    with mock_app.app_context():
+        sent = mail.send(
+            "alice@example.com", "Sujet", "Corps", {"List-Unsubscribe": "<https://x/y>"}
+        )
+
+    assert sent is True
+    assert mail_outbox[0]["List-Unsubscribe"] == "<https://x/y>"
 
 
 def test_development_without_smtp_logs_the_email(mock_app, caplog):

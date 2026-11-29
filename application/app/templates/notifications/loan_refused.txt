@@ -1,0 +1,7 @@
+Bonjour {{ recipient.first_name }},
+
+{{ other.first_name }} {{ other.last_name }} a refusé votre demande d'emprunt de « {{ tool.name }} » du {{ start }} au {{ end }}.
+
+Voir vos demandes dans « Mes prêts » :
+{{ my_loans }}
+{% include "notifications/_footer.txt" %}

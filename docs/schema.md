@@ -21,6 +21,11 @@ erDiagram
     DATETIME created_at
   }
 
+  email_quota {
+    DATE site_day PK
+    INTEGER attempts
+  }
+
   loan {
     INTEGER id PK
     INTEGER tool_id FK "indexed"
@@ -32,6 +37,28 @@ erDiagram
     DATETIME created_at
     DATETIME lent_at "nullable"
     DATETIME returned_at "nullable"
+  }
+
+  notification_preference {
+    INTEGER user_id PK,FK
+    VARCHAR(40) kind PK
+    BOOLEAN enabled
+    DATETIME updated_at
+  }
+
+  outgoing_email {
+    INTEGER id PK
+    VARCHAR(40) kind
+    INTEGER recipient_id FK "indexed"
+    INTEGER actor_id FK "nullable"
+    INTEGER loan_id FK "nullable"
+    INTEGER tool_id FK "nullable"
+    INTEGER contact_request_id "nullable"
+    ENUM status
+    SMALLINT attempts
+    DATETIME next_attempt_at
+    DATETIME created_at
+    DATETIME finished_at "nullable"
   }
 
   tool {
@@ -64,6 +91,7 @@ erDiagram
     DATETIME email_confirmed_at "nullable"
     DATETIME email_confirmation_sent_at "nullable"
     INTEGER session_version
+    DATETIME preferences_seen_at "nullable"
   }
 
   user ||--o| contact_relation : user_a_id
@@ -72,6 +100,11 @@ erDiagram
   user ||--o{ contact_request : recipient_id
   tool ||--o{ loan : tool_id
   user ||--o{ loan : borrower_id
+  user ||--o| notification_preference : user_id
+  user ||--o{ outgoing_email : recipient_id
+  user ||--o{ outgoing_email : actor_id
+  loan ||--o{ outgoing_email : loan_id
+  tool ||--o{ outgoing_email : tool_id
   user ||--o{ tool : owner_id
   tool ||--o| tool_photo : tool_id
 

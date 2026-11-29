@@ -1,0 +1,5 @@
+
+—
+Vous recevez ce courriel parce que l'avis « {{ kind.label }} » est activé sur L'Outillerie.
+Ne plus recevoir cet avis : {{ unsubscribe }}
+Gérer mes préférences : {{ preferences }}

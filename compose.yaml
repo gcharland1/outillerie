@@ -1,3 +1,14 @@
+x-app-environment: &app-environment
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+  FLASK_SECRET_KEY: ${FLASK_SECRET_KEY}
+  FLASK_ENVIRONMENT: ${FLASK_ENVIRONMENT:-development}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  MAIL_SENDER: ${MAIL_SENDER:-}
+  SITE_URL: ${SITE_URL:-}
+
 services:
   app:
     build:
@@ -7,16 +18,8 @@ services:
     image: outillerie-app:${APP_TAG:-dev}
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
-      FLASK_SECRET_KEY: ${FLASK_SECRET_KEY}
-      FLASK_ENVIRONMENT: ${FLASK_ENVIRONMENT:-development}
+      <<: *app-environment
       SKIP_DB_UPGRADE: ${SKIP_DB_UPGRADE:-0}
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-}
-      SMTP_USERNAME: ${SMTP_USERNAME:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      MAIL_SENDER: ${MAIL_SENDER:-}
-      SITE_URL: ${SITE_URL:-}
     ports:
       - "127.0.0.1:8080:5000"
     networks:
@@ -31,6 +34,20 @@ services:
       timeout: 5s
       retries: 3
       start_period: 60s
+
+  # Sends the queued emails once a minute; same image as app, no migration (ADR 0030).
+  notifications:
+    image: outillerie-app:${APP_TAG:-dev}
+    pull_policy: never
+    command: ["flask", "courriels", "boucle"]
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment: *app-environment
+    networks:
+      - outillerie-network
+    depends_on:
+      app:
+        condition: service_healthy
 
   db:
     image: postgres:17

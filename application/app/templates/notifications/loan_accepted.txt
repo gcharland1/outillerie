@@ -1,0 +1,7 @@
+Bonjour {{ recipient.first_name }},
+
+{{ other.first_name }} {{ other.last_name }} a accepté de vous prêter « {{ tool.name }} » du {{ start }} au {{ end }}.
+
+Voir le prêt dans « Mes prêts » :
+{{ my_loans }}
+{% include "notifications/_footer.txt" %}

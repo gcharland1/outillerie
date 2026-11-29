@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from flask import (
     Blueprint,
     current_app,
@@ -57,9 +59,22 @@ def register():
     return render_template("sign_up.html")
 
 
+def safe_next(value):
+    """The page to return to after logging in, if it is a path of this site; None otherwise"""
+    if not value or not value.startswith("/") or value.startswith("//"):
+        return None
+    if "\\" in value or any(char.isspace() or ord(char) < 32 or ord(char) == 127 for char in value):
+        return None
+    parts = urlsplit(value)
+    if parts.scheme or parts.netloc:
+        return None
+    return value
+
+
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
+        next_page = safe_next(request.form.get("next"))
         email = request.form.get("email", "").strip()
         password = request.form.get("password")
         remember = request.form.get("remember") == "1"
@@ -73,11 +88,11 @@ def login():
             if not remember:
                 # login_user leaves the remember cookie of an earlier login in place.
                 session["_remember"] = "clear"
-            return redirect(url_for("index"))
+            return redirect(next_page or url_for("index"))
         flash("Le courriel ou le mot de passe est invalide")
-        return render_template("login.html", email=email, remember=remember)
+        return render_template("login.html", email=email, remember=remember, next=next_page)
 
-    return render_template("login.html")
+    return render_template("login.html", next=safe_next(request.args.get("next")))
 
 
 def _account_with(email):

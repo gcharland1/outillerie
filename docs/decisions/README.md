@@ -49,3 +49,8 @@ structure de l'app, outil de dev, convention transverse. Un détail d'implément
 | 0026 | [Ne pas rejouer les tests d'un arbre déjà testé par sa PR](0026-ne-pas-rejouer-les-tests-d-un-arbre-deja-teste-par-sa-pr.md) | accepted |
 | 0027 | [Confirmer le courriel par un lien signé envoyé en SMTP](0027-confirmer-le-courriel-par-un-lien-signe-envoye-en-smtp.md) | accepted |
 | 0028 | [Rester connecté par le cookie remember de Flask-Login et une version de session](0028-rester-connecte-par-le-cookie-remember-et-une-version-de-session.md) | accepted |
+| 0029 | [File d'envoi des courriels, quota quotidien et service planifié](0029-file-d-envoi-des-courriels-quota-et-service-planifie.md) | proposed |
+| 0030 | [Service planifié dans Docker Compose](0030-service-planifie-dans-docker-compose.md) | proposed |
+| 0031 | [Un envoi SMTP rend son résultat](0031-un-envoi-smtp-rend-son-resultat.md) | proposed |
+| 0032 | [Préférences de notification et pastille de Préférences](0032-preferences-de-notification-et-pastille.md) | proposed |
+| 0033 | [Désabonnement par lien signé et POST en un clic exempté du CSRF](0033-desabonnement-par-lien-signe-et-post-en-un-clic.md) | proposed |

@@ -1,0 +1,7 @@
+Bonjour {{ recipient.first_name }},
+
+{{ other.first_name }} {{ other.last_name }} indique ne pas avoir reçu « {{ tool.name }} ».
+
+Voir le prêt dans « Mes prêts » :
+{{ my_loans }}
+{% include "notifications/_footer.txt" %}

@@ -12,26 +12,38 @@ SMTP_SSL_PORT = 465
 SMTP_TIMEOUT_SECONDS = 10
 
 
-def send(to, subject, body):
-    """Sends an email to one address; a failure is logged without its content and never raised"""
+def send(to, subject, body, headers=None):
+    """Sends an email to one address and tells whether the SMTP server accepted it; a failure is
+    logged without its content and never raised (ADR 0031)"""
     config = current_app.config
     try:
-        email = _message(to, subject, body)
+        email = _message(to, subject, body, headers or {})
         if config.get("TESTING"):
             current_app.extensions.setdefault("mail_outbox", []).append(email)
-            return
+            return True
         if not config.get("SMTP_HOST"):
             # Above the default WARNING level, so the link shows in the development log.
             current_app.logger.warning("Courriel non envoyé, SMTP non configuré :\n%s", email)
-            return
-        with _connection(config) as smtp:
-            smtp.login(config["SMTP_USERNAME"], config["SMTP_PASSWORD"])
-            smtp.send_message(email, to_addrs=[to])
+            return True
+        smtp = _connection(config)
     except Exception as error:  # noqa: BLE001 - a failed send never fails the caller
         current_app.logger.error("Échec de l'envoi d'un courriel : %s", type(error).__name__)
+        return False
+    try:
+        smtp.login(config["SMTP_USERNAME"], config["SMTP_PASSWORD"])
+        smtp.send_message(email, to_addrs=[to])
+    except Exception as error:  # noqa: BLE001
+        current_app.logger.error("Échec de l'envoi d'un courriel : %s", type(error).__name__)
+        smtp.close()
+        return False
+    try:
+        smtp.quit()
+    except Exception:  # noqa: BLE001 - the server already accepted the message
+        smtp.close()
+    return True
 
 
-def _message(to, subject, body):
+def _message(to, subject, body, headers):
     # A typed "a@x, b@y" would otherwise send the account's link to a second person.
     if [address for _, address in getaddresses([to])] != [to]:
         raise ValueError("not a single email address")
@@ -39,6 +51,8 @@ def _message(to, subject, body):
     email["From"] = current_app.config["MAIL_SENDER"]
     email["To"] = to
     email["Subject"] = subject
+    for name, value in headers.items():
+        email[name] = value
     email.set_content(body)
     return email
 
@@ -57,9 +71,9 @@ def _connection(config):
 
 
 class ConfirmationTokenFilter(logging.Filter):
-    """Masks the token of a confirmation link in the request lines Werkzeug logs"""
+    """Masks the token of a confirmation or unsubscribe link in the request lines Werkzeug logs"""
 
-    TOKEN = re.compile(r"(/confirmer-courriel/)[^\s?\"]+")
+    TOKEN = re.compile(r"(/confirmer-courriel/|/desabonnement/)[^\s?\"]+")
 
     def filter(self, record):
         masked = self.TOKEN.sub(r"\1…", record.getMessage())

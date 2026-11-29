@@ -8,6 +8,7 @@
         </header>
         <form action="/login" method="post">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
             <div class="row">
                 <div class="col-6">
                     <label for="email">Courriel:</label>

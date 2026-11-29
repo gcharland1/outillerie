@@ -11,10 +11,11 @@ from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.orm import joinedload
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from app import auth, catalog, email_confirmation, loans, mail, photos, text_search
+from app import auth, catalog, email_confirmation, loans, notifications, photos, text_search
 from app.extensions import db
 from models.contact import ContactRelation, ContactRequest
 from models.loan import Loan
+from models.notification import NotificationPreference, OutgoingEmail, OutgoingStatus
 from models.tool import Tool
 from models.user import User
 
@@ -132,7 +133,7 @@ def logout_all():
         update(User)
         .where(User.id == current_user.id, User.deleted_at.is_(None))
         .values(session_version=User.session_version + 1)
-        .returning(User.email, User.first_name, User.email_confirmed_at)
+        .returning(User.id, User.email, User.first_name, User.email_confirmed_at)
         .execution_options(synchronize_session=False)
     )
     account = result.one_or_none()
@@ -142,7 +143,9 @@ def logout_all():
         return redirect(url_for("auth.login"))
     if account.email_confirmed_at is not None:
         body = LOGGED_OUT_BODY.format(name=account.first_name)
-        mail.send(account.email, LOGGED_OUT_SUBJECT, body)
+        notifications.send_now(
+            notifications.LOGOUT_ALL_NOTICE, account.id, account.email, LOGGED_OUT_SUBJECT, body
+        )
     auth.end_session()
     return redirect(url_for("auth.logged_out", reason="all-devices"))
 
@@ -183,7 +186,7 @@ def delete_account():
         flash(LOANS_IN_PROGRESS)
         return redirect(url_for("profile.show"))
 
-    catalog.cancel_unstarted_loans(_involving(me))
+    catalog.cancel_unstarted_loans(_involving(me), actor_id=me)
     db.session.execute(
         update(Loan)
         .where(Loan.borrower_id == me)
@@ -203,6 +206,12 @@ def delete_account():
     db.session.execute(
         delete(ContactRelation).where(
             or_(ContactRelation.user_a_id == me, ContactRelation.user_b_id == me)
+        )
+    )
+    db.session.execute(delete(NotificationPreference).where(NotificationPreference.user_id == me))
+    db.session.execute(
+        delete(OutgoingEmail).where(
+            OutgoingEmail.recipient_id == me, OutgoingEmail.status == OutgoingStatus.PENDING
         )
     )
     account = db.session.get(User, me)

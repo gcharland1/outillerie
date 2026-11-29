@@ -710,10 +710,10 @@ def pause_deletion(monkeypatch):
     locked, resume = threading.Event(), threading.Event()
     cancel_unstarted_loans = catalog.cancel_unstarted_loans
 
-    def pausing(*conditions):
+    def pausing(*conditions, actor_id):
         locked.set()
         resume.wait(10)
-        return cancel_unstarted_loans(*conditions)
+        return cancel_unstarted_loans(*conditions, actor_id=actor_id)
 
     monkeypatch.setattr(catalog, "cancel_unstarted_loans", pausing)
     return locked, resume

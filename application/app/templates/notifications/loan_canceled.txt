@@ -1,0 +1,7 @@
+Bonjour {{ recipient.first_name }},
+
+La demande ou le prêt de « {{ tool.name }} » du {{ start }} au {{ end }}, avec {{ other.first_name }} {{ other.last_name }}, est annulé.
+
+Voir vos prêts dans « Mes prêts » :
+{{ my_loans }}
+{% include "notifications/_footer.txt" %}

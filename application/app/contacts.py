@@ -4,7 +4,7 @@ from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
-from app import catalog, text_search
+from app import catalog, notifications, text_search
 from app.extensions import db
 from models.contact import ContactRelation, ContactRequest
 from models.user import User
@@ -108,8 +108,16 @@ def send_request():
     if state in ("sent", "contact"):
         return back_to_search
 
-    db.session.add(ContactRequest(requester_id=current_user.id, recipient_id=recipient_id))
+    contact_request = ContactRequest(requester_id=current_user.id, recipient_id=recipient_id)
+    db.session.add(contact_request)
     try:
+        db.session.flush()
+        notifications.enqueue(
+            "contact_requested",
+            recipient_id,
+            current_user.id,
+            contact_request_id=contact_request.id,
+        )
         db.session.commit()
     except IntegrityError:
         # Another request for the pair was committed meanwhile; the next page shows it.
@@ -132,6 +140,7 @@ def accept(request_id):
     requester = contact_request.requester
     db.session.add(ContactRelation.between(contact_request.requester_id, current_user.id))
     db.session.delete(contact_request)
+    notifications.enqueue("contact_accepted", contact_request.requester_id, current_user.id)
     db.session.commit()
     flash(
         f"Vous êtes maintenant en contact avec {requester.first_name} {requester.last_name}",
@@ -176,7 +185,9 @@ def remove(user_id):
     _, relation = _contact_relation(user_id)
     if relation is None:
         return _back_from_not_a_contact()
-    catalog.cancel_unstarted_loans(catalog.requests_between(current_user.id, user_id))
+    catalog.cancel_unstarted_loans(
+        catalog.requests_between(current_user.id, user_id), actor_id=current_user.id
+    )
     db.session.delete(relation)
     db.session.commit()
     return redirect(url_for("contacts.mine"))
