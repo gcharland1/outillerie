@@ -80,6 +80,7 @@ def user(mock_app):
                 last_name="Tremblay",
                 email="alice@example.com",
                 email_confirmed_at=func.now(),
+                preferences_seen_at=func.now(),
             )
         )
         db.session.commit()
@@ -97,6 +98,7 @@ def bob(mock_app):
                 last_name="Gagnon",
                 email="bob@example.com",
                 email_confirmed_at=func.now(),
+                preferences_seen_at=func.now(),
             )
         )
         db.session.commit()
@@ -114,6 +116,7 @@ def carole(mock_app):
                 last_name="Roy",
                 email="carole@example.com",
                 email_confirmed_at=func.now(),
+                preferences_seen_at=func.now(),
             )
         )
         db.session.commit()
@@ -130,6 +133,7 @@ def unconfirmed(mock_app):
                 first_name="Denis",
                 last_name="Côté",
                 email="denis@example.com",
+                preferences_seen_at=func.now(),
             )
         )
         db.session.commit()

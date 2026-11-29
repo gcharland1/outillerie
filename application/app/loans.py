@@ -7,7 +7,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
-from app import catalog, email_confirmation, photos
+from app import catalog, email_confirmation, notifications, photos
 from app.contacts import lock_live_accounts
 from app.extensions import db
 from models.loan import Loan, LoanStatus
@@ -106,6 +106,16 @@ SUCCESS = {
     "take-back": "Outil reçu, prêt complété",
     "not-received": "Réponse envoyée : pas reçu",
     "cancel": "Prêt annulé",
+}
+# The notice each action sends the other party; receiving the tool ends the exchange silently.
+NOTICES = {
+    "accept": "loan_accepted",
+    "refuse": "loan_refused",
+    "withdraw": "loan_canceled",
+    "hand-over": "loan_handed_over",
+    "give-back": "loan_given_back",
+    "not-received": "loan_not_received",
+    "cancel": "loan_canceled",
 }
 # The buttons of "Mes prêts", in the order they are shown; cancelling and withdrawing open
 # their own page.
@@ -245,15 +255,16 @@ def create(tool_id):
         return _render_confirm(tool, values, origin)
 
     start, end = dates
-    db.session.add(
-        Loan(
-            tool_id=tool.id,
-            borrower_id=current_user.id,
-            start_date=start,
-            end_date=end,
-            message=values["message"] or None,
-        )
+    loan = Loan(
+        tool_id=tool.id,
+        borrower_id=current_user.id,
+        start_date=start,
+        end_date=end,
+        message=values["message"] or None,
     )
+    db.session.add(loan)
+    db.session.flush()
+    notifications.enqueue("loan_requested", tool.owner_id, current_user.id, loan=loan)
     db.session.commit()
     flash(f"Demande envoyée à {tool.owner.first_name} {tool.owner.last_name}", "success")
     return redirect(_origin_url(origin, tool))
@@ -335,13 +346,20 @@ def act(loan_id, action):
     if transition.stamp is not None:
         setattr(loan, transition.stamp, func.now())
     try:
+        # Flushed first: an acceptance whose days are taken fails here, before any notice.
+        db.session.flush()
+        other = loan.borrower if transition.by_owner else loan.lender
+        notice = NOTICES.get(action)
+        if notice is not None:
+            if target == LoanStatus.CANCELED:
+                notice = "loan_canceled"
+            notifications.enqueue(notice, other.id, current_user.id, loan=loan)
         db.session.commit()
     except IntegrityError:
         # Only an acceptance changes which days are taken: another committed loan has one of them.
         db.session.rollback()
         flash(DATES_TAKEN)
         return back
-    other = loan.borrower if transition.by_owner else loan.lender
     flash(SUCCESS[action].format(other=f"{other.first_name} {other.last_name}"), "success")
     return back
 

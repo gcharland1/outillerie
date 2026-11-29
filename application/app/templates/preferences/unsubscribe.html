@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row is-center">
+    <div class="col-12 col-8-md card">
+        <header>
+            <h3>Se désabonner d'un avis</h3>
+        </header>
+        {% if invalid %}
+        <p>{{ invalid }}</p>
+        {% else %}
+        <p>Courriel : {{ email }}</p>
+        <p>Avis : « {{ kind.label }} »</p>
+        <form action="{{ url_for('preferences.unsubscribe') }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="token" value="{{ token }}">
+            <div class="actions">
+                <a class="button" href="{{ url_for('preferences.show') }}">Gérer mes préférences</a>
+                {% if not done %}
+                <button type="submit" class="button">Ne plus recevoir</button>
+                {% endif %}
+            </div>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

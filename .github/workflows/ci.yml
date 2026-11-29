@@ -114,6 +114,16 @@ jobs:
         working-directory: application
         run: uv run --locked paracelsus inject ../docs/schema.md --check
 
+      - name: Check compose file
+        if: needs.already-tested.outputs.tested != 'true'
+        env:
+          POSTGRES_DB: ci
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DATA_PATH: ./ci-data
+          FLASK_SECRET_KEY: ci
+        run: docker compose config --quiet
+
   specs:
     needs: already-tested
     if: ${{ !cancelled() }}

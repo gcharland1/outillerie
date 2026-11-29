@@ -1,0 +1,380 @@
+"""Email notices: the queue filled by actions, the quota and the scheduled send (ADR 0029)."""
+
+import signal
+import threading
+from datetime import timedelta
+from typing import NamedTuple
+
+import click
+from flask import current_app, render_template, url_for
+from flask.cli import AppGroup
+from itsdangerous import BadSignature, URLSafeSerializer
+from sqlalchemy import delete, exists, func, select, update
+from sqlalchemy.dialects.postgresql import insert
+
+from app import catalog, mail
+from app.extensions import db
+from models.contact import ContactRequest
+from models.loan import Loan, LoanStatus
+from models.notification import EmailQuota, NotificationPreference, OutgoingEmail, OutgoingStatus
+from models.tool import Tool
+from models.user import User
+
+QUEUE_DAILY_LIMIT = 280
+MAX_ATTEMPTS = 3
+RETRY_DELAY = timedelta(minutes=15)
+REPEAT_WINDOW = timedelta(hours=24)
+KEEP_FINISHED = timedelta(days=7)
+BATCH_SIZE = 50
+LOOP_SECONDS = 60
+UNSUBSCRIBE_SALT = "desabonnement-courriel"
+
+
+class Kind(NamedTuple):
+    name: str
+    section: str
+    label: str
+    subject: str
+    # The loan status that keeps a call to act current; None for an informative notice.
+    awaited_status: LoanStatus | None = None
+
+
+LOANS, CONTACTS = "Prêts", "Contacts"
+KINDS = {
+    kind.name: kind
+    for kind in (
+        Kind(
+            "loan_requested",
+            LOANS,
+            "Nouvelle demande de prêt",
+            "Nouvelle demande de prêt",
+            LoanStatus.REQUESTED,
+        ),
+        Kind("loan_accepted", LOANS, "Demande acceptée", "Demande de prêt acceptée"),
+        Kind("loan_refused", LOANS, "Demande refusée", "Demande de prêt refusée"),
+        Kind(
+            "loan_handed_over",
+            LOANS,
+            "Remise déclarée",
+            "Remise d'un outil à confirmer",
+            LoanStatus.HANDOVER_CLAIMED,
+        ),
+        Kind(
+            "loan_given_back",
+            LOANS,
+            "Retour déclaré",
+            "Retour d'un outil à confirmer",
+            LoanStatus.RETURN_CLAIMED,
+        ),
+        Kind("loan_not_received", LOANS, "Pas reçu", "Outil pas reçu"),
+        Kind("loan_canceled", LOANS, "Demande ou prêt annulé", "Demande ou prêt annulé"),
+        Kind(
+            "contact_requested",
+            CONTACTS,
+            "Nouvelle demande de contact",
+            "Nouvelle demande de contact",
+        ),
+        Kind(
+            "contact_accepted",
+            CONTACTS,
+            "Demande de contact acceptée",
+            "Demande de contact acceptée",
+        ),
+    )
+}
+SECTIONS = (LOANS, CONTACTS)
+# Emails sent on the spot: counted in the quota, never held back, no preference (ADR 0029).
+EMAIL_CONFIRMATION = "email_confirmation"
+LOGOUT_ALL_NOTICE = "logout_all_notice"
+
+cli = AppGroup("courriels", help="File d'envoi des courriels.")
+
+
+def enabled_kinds(user_id):
+    return set(
+        db.session.scalars(
+            select(NotificationPreference.kind).where(
+                NotificationPreference.user_id == user_id, NotificationPreference.enabled
+            )
+        )
+    )
+
+
+def set_enabled(user_id, kind, enabled):
+    """Records one switch; the last write wins when two meet"""
+    db.session.execute(
+        insert(NotificationPreference)
+        .values(user_id=user_id, kind=kind, enabled=enabled)
+        .on_conflict_do_update(
+            index_elements=["user_id", "kind"], set_={"enabled": enabled, "updated_at": func.now()}
+        )
+    )
+
+
+def enqueue(kind, recipient_id, actor_id, loan=None, contact_request_id=None):
+    """Queues a notice in the action's transaction, unless the recipient would not receive it or
+    the same actor already caused the same notice about the same thing within a day; a notice
+    still waiting then points to the latest object"""
+    recipient = db.session.get(User, recipient_id)
+    if recipient is None or recipient.deleted_at is not None or not recipient.email_confirmed:
+        return
+    if kind not in enabled_kinds(recipient_id):
+        return
+    tool_id = loan.tool_id if loan is not None else None
+    earlier = db.session.scalar(
+        select(OutgoingEmail)
+        .where(
+            OutgoingEmail.kind == kind,
+            OutgoingEmail.actor_id == actor_id,
+            OutgoingEmail.recipient_id == recipient_id,
+            OutgoingEmail.tool_id.is_not_distinct_from(tool_id),
+            OutgoingEmail.status != OutgoingStatus.ABANDONED,
+            OutgoingEmail.created_at > func.now() - REPEAT_WINDOW,
+        )
+        .order_by(OutgoingEmail.id.desc())
+        .limit(1)
+        # Waits for a pass holding the row: abandoned meanwhile, it no longer holds back.
+        .with_for_update()
+    )
+    if earlier is not None:
+        if earlier.status == OutgoingStatus.PENDING:
+            # Still unsent: it now announces the latest object, so a withdrawn request
+            # remade meanwhile is not left without its notice.
+            earlier.loan_id = loan.id if loan is not None else None
+            earlier.contact_request_id = contact_request_id
+        return
+    db.session.add(
+        OutgoingEmail(
+            kind=kind,
+            recipient_id=recipient_id,
+            actor_id=actor_id,
+            loan_id=loan.id if loan is not None else None,
+            tool_id=tool_id,
+            contact_request_id=contact_request_id,
+        )
+    )
+
+
+def send_now(kind, recipient_id, to, subject, body):
+    """Sends an email on the spot, then records it and counts it in the quota, which never holds
+    it back; the caller has already committed its action"""
+    sent = mail.send(to, subject, body)
+    db.session.add(
+        OutgoingEmail(
+            kind=kind,
+            recipient_id=recipient_id,
+            status=OutgoingStatus.SENT if sent else OutgoingStatus.FAILED,
+            attempts=1,
+            finished_at=func.now(),
+        )
+    )
+    _count_attempt()
+    db.session.commit()
+    return sent
+
+
+def unsubscribe_token(user, kind):
+    return _serializer().dumps({"id": user.id, "email": user.email, "kind": kind})
+
+
+def unsubscribe_target(token):
+    """The live account and the notice kind a link turns off, or None for an invalid link"""
+    try:
+        claims = _serializer().loads(token)
+        user_id, email, kind = claims["id"], claims["email"], claims["kind"]
+    except (BadSignature, KeyError, TypeError):
+        return None
+    if kind not in KINDS:
+        return None
+    user = db.session.get(User, user_id)
+    if user is None or user.deleted_at is not None or user.email != email:
+        return None
+    return user, KINDS[kind]
+
+
+def unsubscribe_url(user, kind):
+    token = unsubscribe_token(user, kind)
+    return _site_url(url_for("preferences.unsubscribe_page", token=token))
+
+
+def run_pass(stop=None):
+    """Purges old rows, then sends due notices until the batch, the quota or a stop request ends
+    the pass; returns how many were sent"""
+    stop = stop or threading.Event()
+    _purge()
+    sent = 0
+    for _ in range(BATCH_SIZE):
+        if stop.is_set():
+            break
+        outcome = _send_next()
+        if outcome is None:
+            break
+        sent += outcome
+    return sent
+
+
+def _send_next():
+    """Handles the oldest due notice: None once there is nothing to do, else 1 if it was sent"""
+    row = db.session.scalar(
+        select(OutgoingEmail)
+        .where(
+            OutgoingEmail.status == OutgoingStatus.PENDING,
+            OutgoingEmail.next_attempt_at <= func.now(),
+            OutgoingEmail.kind.in_(KINDS),
+        )
+        .order_by(OutgoingEmail.next_attempt_at, OutgoingEmail.id)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+    )
+    if row is None:
+        db.session.rollback()
+        return None
+    row_id = row.id
+    try:
+        recipient = db.session.scalar(
+            select(User).where(User.id == row.recipient_id).with_for_update(read=True)
+        )
+        if not _deliverable(row, recipient):
+            row.status, row.finished_at = OutgoingStatus.ABANDONED, func.now()
+            db.session.commit()
+            return 0
+        if _count_attempt() > QUEUE_DAILY_LIMIT:
+            db.session.rollback()
+            return None
+        row.attempts += 1
+        row.next_attempt_at = func.now() + RETRY_DELAY
+        message = _render(row, recipient)
+        attempts = row.attempts
+        db.session.commit()
+    except Exception:  # noqa: BLE001 - one broken row must not block the queue behind it
+        db.session.rollback()
+        current_app.logger.exception("Avis %s impossible à préparer", row_id)
+        _finish(row_id, OutgoingStatus.FAILED)
+        return 0
+
+    # No lock is held while talking to the SMTP server; the row waits RETRY_DELAY meanwhile.
+    sent = mail.send(*message)
+    if sent:
+        status = OutgoingStatus.SENT
+    elif attempts >= MAX_ATTEMPTS:
+        status = OutgoingStatus.FAILED
+    else:
+        return 0
+    _finish(row_id, status)
+    return 1 if sent else 0
+
+
+def _finish(row_id, status):
+    db.session.execute(
+        update(OutgoingEmail)
+        .where(OutgoingEmail.id == row_id)
+        .values(status=status, finished_at=func.now())
+    )
+    db.session.commit()
+
+
+def _deliverable(row, recipient):
+    if recipient is None or recipient.deleted_at is not None or not recipient.email_confirmed:
+        return False
+    if row.kind not in enabled_kinds(recipient.id):
+        return False
+    awaited = KINDS[row.kind].awaited_status
+    if awaited == LoanStatus.REQUESTED:
+        return db.session.scalar(
+            select(exists().where(Loan.id == row.loan_id, catalog.pending_request()))
+        )
+    if awaited is not None:
+        return db.session.get(Loan, row.loan_id).status == awaited
+    if row.kind == "contact_requested":
+        return db.session.get(ContactRequest, row.contact_request_id) is not None
+    return True
+
+
+def _count_attempt():
+    """Counts one send attempt in today's quota, locking today's row; the new total"""
+    return db.session.scalar(
+        insert(EmailQuota)
+        .values(site_day=catalog.site_today(), attempts=1)
+        .on_conflict_do_update(
+            index_elements=["site_day"], set_={"attempts": EmailQuota.attempts + 1}
+        )
+        .returning(EmailQuota.attempts)
+    )
+
+
+def _purge():
+    db.session.execute(
+        delete(OutgoingEmail).where(
+            OutgoingEmail.status != OutgoingStatus.PENDING,
+            OutgoingEmail.finished_at < func.now() - KEEP_FINISHED,
+        )
+    )
+    db.session.commit()
+
+
+def _render(row, recipient):
+    """The recipient's address, the subject, the body and the unsubscribe headers of a notice"""
+    kind = KINDS[row.kind]
+    with current_app.test_request_context(base_url=_base_url()):
+        context = {
+            "recipient": recipient,
+            "actor": db.session.get(User, row.actor_id) if row.actor_id else None,
+            "kind": kind,
+            "unsubscribe": unsubscribe_url(recipient, kind.name),
+            "preferences": _site_url(url_for("preferences.show")),
+            "my_loans": _site_url(url_for("loans.mine")),
+            "my_contacts": _site_url(url_for("contacts.mine")),
+        }
+        if row.loan_id is not None:
+            loan = db.session.get(Loan, row.loan_id)
+            context.update(
+                tool=db.session.get(Tool, loan.tool_id),
+                other=loan.borrower if loan.lender.id == recipient.id else loan.lender,
+                start=catalog.french_date(loan.start_date),
+                end=catalog.french_date(loan.end_date),
+            )
+        body = render_template(f"notifications/{kind.name}.txt", **context)
+    headers = {
+        "List-Unsubscribe": f"<{context['unsubscribe']}>",
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    }
+    return recipient.email, kind.subject, body, headers
+
+
+def _base_url():
+    return current_app.config["SITE_URL"].rstrip("/")
+
+
+def _site_url(path):
+    # Never built from a request's Host header.
+    return _base_url() + path
+
+
+def _serializer():
+    # No timestamp: an unsubscribe link never expires (ADR 0033).
+    return URLSafeSerializer(current_app.secret_key, salt=UNSUBSCRIBE_SALT)
+
+
+@cli.command("passage")
+def pass_command():
+    """Fait un passage : purge et envoi des courriels dus."""
+    click.echo(f"{run_pass()} courriel(s) envoyé(s)")
+
+
+@cli.command("boucle")
+def loop_command():
+    """Fait un passage par minute jusqu'à SIGTERM."""
+    stop = threading.Event()
+    signal.signal(signal.SIGTERM, lambda *_: stop.set())
+    signal.signal(signal.SIGINT, lambda *_: stop.set())
+    loop(stop)
+
+
+def loop(stop, wait=LOOP_SECONDS):
+    while not stop.is_set():
+        try:
+            run_pass(stop)
+        except Exception:  # noqa: BLE001 - one bad pass must not stop the service
+            db.session.rollback()
+            current_app.logger.exception("Passage de la file d'envoi en échec")
+        stop.wait(wait)

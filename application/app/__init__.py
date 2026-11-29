@@ -40,7 +40,17 @@ def create_app(test_config=None):
     login_manager.init_app(app)
     csrf.init_app(app)
 
-    from app import auth, catalog, contacts, loans, profile, search, tools
+    from app import (
+        auth,
+        catalog,
+        contacts,
+        loans,
+        notifications,
+        preferences,
+        profile,
+        search,
+        tools,
+    )
     from models.user import User
 
     app.register_blueprint(auth.bp)
@@ -49,6 +59,8 @@ def create_app(test_config=None):
     app.register_blueprint(search.bp)
     app.register_blueprint(loans.bp)
     app.register_blueprint(profile.bp)
+    app.register_blueprint(preferences.bp)
+    app.cli.add_command(notifications.cli)
 
     @app.route("/")
     def index():

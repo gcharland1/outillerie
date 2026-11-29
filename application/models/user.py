@@ -21,6 +21,8 @@ class User(UserMixin, db.Model):
     email_confirmation_sent_at = db.Column(db.DateTime(timezone=True), nullable=True)
     # Part of the session id: changing it ends every session of the account (ADR 0028).
     session_version = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    # NULL until the first visit of "Préférences", which clears its badge (ADR 0032).
+    preferences_seen_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
     __table_args__ = (db.Index("uq_user_email_lower", func.lower(email), unique=True),)
 

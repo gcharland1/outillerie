@@ -37,6 +37,23 @@ EXPECTED_CONSTRAINT_NAMES = {
         "ix_contact_relation_user_b_id",
         "ck_contact_relation_ordered_pair",
     },
+    "notification_preference": {
+        "pk_notification_preference",
+        "fk_notification_preference_user_id_user",
+    },
+    "outgoing_email": {
+        "pk_outgoing_email",
+        "fk_outgoing_email_recipient_id_user",
+        "fk_outgoing_email_actor_id_user",
+        "fk_outgoing_email_loan_id_loan",
+        "fk_outgoing_email_tool_id_tool",
+        "ck_outgoing_email_outgoing_status",
+        "ix_outgoing_email_recipient_id",
+        "ix_outgoing_email_due",
+        "ix_outgoing_email_finished",
+        "ix_outgoing_email_repeat",
+    },
+    "email_quota": {"pk_email_quota"},
 }
 
 

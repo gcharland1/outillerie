@@ -81,18 +81,12 @@ button,
     box-shadow: 0 1px 3px var(--color-grey);
 }
 
-.nav .account-menu-items a,
-.menu-item-upcoming {
+.nav .account-menu-items a {
     padding: calc(var(--gap) / 2) var(--gap);
 }
 
 .nav .account-menu-items a {
     color: var(--color-primary);
-}
-
-.menu-item-upcoming {
-    color: var(--color-grey);
-    cursor: default;
 }
 
 .nav .account-menu-items a:hover {
@@ -381,4 +375,55 @@ form:has(#photo-replace:checked):has(#photo-remove:checked) [type="submit"] {
 
 .upcoming {
     color: var(--color-grey);
+}
+
+/* Préférences : cases à cocher présentées en interrupteurs, sans JavaScript (ADR 0001) */
+.switches {
+    border: none;
+    padding: 0;
+    margin: 0 0 var(--gap);
+}
+
+.switch {
+    display: flex;
+    align-items: center;
+    gap: var(--gap);
+    padding: calc(var(--gap) / 2) 0;
+}
+
+.switch input[role="switch"] {
+    appearance: none;
+    width: 3.6rem;
+    height: 2rem;
+    margin: 0;
+    border-radius: 1rem;
+    background: var(--color-grey);
+    position: relative;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.switch input[role="switch"]::before {
+    content: "";
+    position: absolute;
+    top: 0.2rem;
+    left: 0.2rem;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    background: var(--bg-color, #fff);
+    transition: left 0.15s;
+}
+
+.switch input[role="switch"]:checked {
+    background: var(--color-primary);
+}
+
+.switch input[role="switch"]:checked::before {
+    left: 1.8rem;
+}
+
+.switch input[role="switch"]:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
 }

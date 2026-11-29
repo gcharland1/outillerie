@@ -1,0 +1,7 @@
+Bonjour {{ recipient.first_name }},
+
+{{ actor.first_name }} {{ actor.last_name }} souhaite vous ajouter à ses contacts.
+
+Répondez à la demande dans « Mes contacts » :
+{{ my_contacts }}
+{% include "notifications/_footer.txt" %}

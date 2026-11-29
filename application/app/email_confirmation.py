@@ -6,7 +6,7 @@ from flask import current_app, url_for
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from sqlalchemy import func, select
 
-from app import mail
+from app import notifications
 from app.extensions import db
 from models.user import User
 
@@ -32,7 +32,8 @@ def _serializer():
 
 
 def send_link(user):
-    """Emails the user a new confirmation link; the caller records when it was sent"""
+    """Emails the user a new confirmation link, counted in the quota; the caller has committed
+    when it was sent"""
     token = _serializer().dumps({"id": user.id, "email": user.email})
     # Never built from the request's Host header.
     link = current_app.config["SITE_URL"].rstrip("/") + url_for(
@@ -46,7 +47,9 @@ def send_link(user):
         f"Ce lien est valide {days} jours.\n\n"
         "Si vous n'avez pas créé de compte sur L'Outillerie, ignorez ce courriel.\n"
     )
-    mail.send(user.email, "Confirmez votre courriel", body)
+    notifications.send_now(
+        notifications.EMAIL_CONFIRMATION, user.id, user.email, "Confirmez votre courriel", body
+    )
 
 
 def account_of(token):

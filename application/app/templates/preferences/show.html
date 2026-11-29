@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Préférences</h2>
+<section class="card">
+    <header>
+        <h3>Notifications par courriel</h3>
+    </header>
+    {% if not current_user.email_confirmed %}
+    <p>Aucun courriel ne vous est envoyé tant que votre adresse n'est pas confirmée.</p>
+    {% endif %}
+    <form action="{{ url_for('preferences.save') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% for section, kinds in sections %}
+        <fieldset class="switches">
+            <legend>{{ section }}</legend>
+            {% for kind in kinds %}
+            <label class="switch">
+                <input type="checkbox" role="switch" name="kind" value="{{ kind.name }}"{% if kind.name in enabled %} checked{% endif %}>
+                <span>{{ kind.label }}</span>
+            </label>
+            {% endfor %}
+        </fieldset>
+        {% endfor %}
+        <div class="actions">
+            <button type="submit" class="button primary">Enregistrer</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

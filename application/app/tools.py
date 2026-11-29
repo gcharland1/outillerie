@@ -102,7 +102,9 @@ def edit(tool_id):
         jpeg, error = _read_photo(error, photo_file)
         if error is None:
             if values["condition"] == ToolCondition.OUT_OF_ORDER:
-                catalog.cancel_unstarted_loans(catalog.requests_for_tool(tool.id))
+                catalog.cancel_unstarted_loans(
+                    catalog.requests_for_tool(tool.id), actor_id=current_user.id
+                )
             for field, value in values.items():
                 setattr(tool, field, value)
             if jpeg is not None:
@@ -146,7 +148,7 @@ def retire(tool_id):
     if not tool.is_active:
         return _back_from_already_retired()
     tool.is_active = False
-    catalog.cancel_unstarted_loans(catalog.requests_for_tool(tool.id))
+    catalog.cancel_unstarted_loans(catalog.requests_for_tool(tool.id), actor_id=current_user.id)
     if request.form.get("erase_private_notes"):
         tool.private_notes = None
     db.session.commit()

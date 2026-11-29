@@ -44,11 +44,11 @@ def test_full_name_opens_the_account_menu(logged_in_client, user):
     assert "button" not in menu
 
 
-def test_account_menu_shows_upcoming_pages_greyed_out(logged_in_client):
+def test_account_menu_links_to_preferences(logged_in_client):
     menu = account_menu(page_text(logged_in_client.get("/")))
 
-    assert '<span class="menu-item-upcoming" aria-disabled="true">Préférences</span>' in menu
-    assert "Mon profil" not in re.findall(r'<span class="menu-item-upcoming"[^>]*>([^<]*)<', menu)
+    assert '<a href="/preferences">Préférences</a>' in menu
+    assert "menu-item-upcoming" not in menu
     assert "Me déconnecter" not in menu
 
 

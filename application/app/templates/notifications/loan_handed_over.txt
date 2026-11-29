@@ -1,0 +1,7 @@
+Bonjour {{ recipient.first_name }},
+
+{{ other.first_name }} {{ other.last_name }} déclare vous avoir remis « {{ tool.name }} ».
+
+Confirmez la remise dans « Mes prêts » :
+{{ my_loans }}
+{% include "notifications/_footer.txt" %}

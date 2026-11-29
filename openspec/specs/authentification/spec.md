@@ -67,7 +67,9 @@ mot de passe soumis ne SHALL jamais être enregistré ni affiché tel quel.
 
 ### Requirement: Connexion
 Le système SHALL ouvrir une session pour l'utilisateur qui soumet sur `/login` son courriel et un
-mot de passe valides, puis le rediriger vers la page d'accueil. Le courriel est comparé sans égard
+mot de passe valides, puis le rediriger vers la page du site qu'il demandait avant la connexion, ou
+vers la page d'accueil. Seul un chemin du site MUST être suivi : une adresse vers un autre site mène à
+l'accueil. Le courriel est comparé sans égard
 à la casse ni aux espaces autour. La réponse à des identifiants invalides MUST NOT révéler, ni par
 son contenu ni par son délai, si le courriel a un compte ; elle réaffiche le courriel saisi, jamais
 le mot de passe. Un compte supprimé MUST NOT ouvrir de session.
@@ -100,6 +102,18 @@ le mot de passe. Un compte supprimé MUST NOT ouvrir de session.
 - **WHEN** Alice a supprimé son compte et soumet son ancien courriel et son ancien mot de passe
 - **THEN** aucune session n'est ouverte
 - **AND** la page affiche « Le courriel ou le mot de passe est invalide », comme pour un courriel inconnu
+
+#### Scenario: Retour à la page demandée
+- **WHEN** un visiteur ouvre `/preferences`, est mené à la connexion et soumet des identifiants valides
+- **THEN** il est redirigé vers `/preferences`
+
+#### Scenario: Page demandée gardée après un échec
+- **WHEN** un visiteur mené à la connexion depuis `/preferences` se trompe de mot de passe, puis réussit
+- **THEN** il est redirigé vers `/preferences`
+
+#### Scenario: Adresse d'un autre site refusée
+- **WHEN** la connexion porte comme page demandée `https://x`, `//x`, `/\x` ou un chemin qui contient une tabulation
+- **THEN** l'utilisateur est redirigé vers `/`
 
 ### Requirement: Déconnexion
 Le système SHALL fermer la session de l'utilisateur sur une requête `POST /logout`, effacer le cookie

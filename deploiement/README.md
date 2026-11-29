@@ -54,7 +54,7 @@ Si l'amorçage échoue au démarrage (`up --wait`), la pile reste sur la nouvell
 été appliquée, elle ne redémarre qu'une fois la base restaurée. Depuis le checkout :
 
 ```sh
-docker compose -p outillerie-prod stop app
+docker compose -p outillerie-prod stop app notifications
 docker compose -p outillerie-prod exec -T db \
   sh -c 'pg_restore --clean --if-exists -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
   < "../$(basename "$PWD")-deploiement/sauvegardes/<horodatage>-installation.dump"
@@ -86,7 +86,7 @@ Depuis le checkout ; `etat.json` et `sauvegardes/` sont dans `<checkout>-deploie
 
   ```sh
   export APP_TAG=$(git rev-parse HEAD)
-  docker compose -p outillerie-prod stop app
+  docker compose -p outillerie-prod stop app notifications
   docker compose -p outillerie-prod exec -T db \
     sh -c 'pg_restore --clean --if-exists -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
     < "../$(basename "$PWD")-deploiement/sauvegardes/<fichier>.dump"
