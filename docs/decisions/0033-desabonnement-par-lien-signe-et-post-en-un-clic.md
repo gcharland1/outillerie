@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Gabriel Charland
 ---
@@ -10,7 +10,7 @@ decision-makers: Gabriel Charland
 
 Chaque avis doit permettre de se désabonner sans connexion, et les grandes messageries attendent un
 désabonnement en un clic (`List-Unsubscribe-Post`, RFC 8058). L'ADR 0012 exige un jeton anti-CSRF sur
-tout POST. Complète les ADR 0012 et 0027. Changement OpenSpec : `openspec/changes/notifications-par-courriel/` (`questions.md`, n° 9, 29).
+tout POST. Complète les ADR 0012 et 0027. Changement OpenSpec : `openspec/changes/archive/2026-11-29-notifications-par-courriel/` (`questions.md`, n° 9, 29).
 
 ## Options considérées
 

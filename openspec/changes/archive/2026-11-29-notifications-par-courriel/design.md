@@ -136,6 +136,8 @@ mettent en file vers les autres parties) ; ses lignes terminées restent jusqu'�
   la ligne, repointée, part avec les dates de la première ; c'est la règle d'un avis par jour.
 - Deux demandes vivantes du même auteur pour le même outil dans la journée : l'avis suit la dernière ;
   si elle est retirée, il est abandonné même si la première attend encore.
+- Sans ligne existante, deux actions simultanées pour la même chose (deux acceptations du même
+  emprunteur pour le même outil) insèrent chacune leur avis : au pire un doublon, faute d'index unique.
 
 - Précondition de mise en production (39) : sans `--remove-orphans` dans le script installé, un retour
   arrière de ce changement laisserait tourner le service de la version ratée. La PR « services

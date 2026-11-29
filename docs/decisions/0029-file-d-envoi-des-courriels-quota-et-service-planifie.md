@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Gabriel Charland
 ---
@@ -11,7 +11,7 @@ decision-makers: Gabriel Charland
 L'issue #65 ajoute des avis par courriel aux actions de prêt et de contact. L'envoi actuel est
 synchrone, une connexion SMTP par message, dans la requête (ADR 0027). L'utilisateur veut éviter de
 saturer le service de courriel et fixer un quota de 300 courriels par jour. Changement OpenSpec :
-`openspec/changes/notifications-par-courriel/` (`questions.md`, n° 5-7, 11, 23, 24).
+`openspec/changes/archive/2026-11-29-notifications-par-courriel/` (`questions.md`, n° 5-7, 11, 23, 24).
 
 ## Options considérées
 

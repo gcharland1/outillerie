@@ -216,8 +216,9 @@ passe vide.
 ### Requirement: Effet de la suppression
 Une suppression confirmée SHALL effacer le courriel, l'adresse et le téléphone, rendre le mot de passe
 inutilisable, supprimer les demandes et relations de contact du compte dans les deux sens, retirer ses
-outils en effaçant photo, description et notes privées, effacer le message des prêts qu'il a demandés
-et annuler ses demandes d'emprunt en attente et prêts acceptés sans remise déclarée, des deux côtés.
+outils en effaçant photo, description et notes privées, effacer le message des prêts qu'il a demandés,
+annuler ses demandes d'emprunt en attente et prêts acceptés sans remise déclarée, des deux côtés, et
+effacer ses préférences de notification et les avis en attente qui lui sont destinés.
 
 #### Scenario: Données personnelles effacées
 - **WHEN** Alice, avec une adresse et un téléphone, supprime son compte
@@ -247,6 +248,11 @@ et annuler ses demandes d'emprunt en attente et prêts acceptés sans remise dé
 #### Scenario: Deux suppressions
 - **WHEN** Alice puis Bob suppriment leur compte
 - **THEN** les deux comptes sont supprimés sans erreur
+
+#### Scenario: Préférences et avis en attente effacés
+- **WHEN** Alice a activé des avis et un avis en attente lui est destiné
+- **AND** Alice supprime son compte
+- **THEN** elle n'a plus de préférences et l'avis en attente n'existe plus
 
 ### Requirement: Fin de session après la suppression
 Une suppression confirmée SHALL fermer la session, effacer le cookie persistant de « Rester
@@ -328,7 +334,8 @@ Après la révocation, le système SHALL envoyer à l'adresse du compte, si elle
 courriel en texte brut, objet « Vos appareils ont été déconnectés », qui salue l'utilisateur par son
 prénom et dit que tous les appareils connectés à son compte ont été déconnectés. Il MUST NOT contenir
 de lien, d'adresse ni de téléphone. Un échec d'envoi MUST NOT empêcher la révocation ni la
-déconnexion. Un compte au courriel non confirmé ne reçoit rien.
+déconnexion. Un compte au courriel non confirmé ne reçoit rien. L'envoi compte dans le quota quotidien des courriels
+sans jamais être retenu par lui.
 
 #### Scenario: Avis envoyé
 - **WHEN** Alice, au courriel confirmé, confirme « Déconnecter tous mes appareils »

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Gabriel Charland
 ---
@@ -10,7 +10,7 @@ decision-makers: Gabriel Charland
 
 L'ADR 0027 envoie un courriel sans dire s'il est parti : l'appelant continue quoi qu'il arrive. La file
 d'envoi (ADR 0029) doit savoir si un envoi a réussi pour réessayer ou conclure. Complète l'ADR 0027.
-Changement OpenSpec : `openspec/changes/notifications-par-courriel/` (`questions.md`, n° 27, 28).
+Changement OpenSpec : `openspec/changes/archive/2026-11-29-notifications-par-courriel/` (`questions.md`, n° 27, 28).
 
 ## Options considérées
 

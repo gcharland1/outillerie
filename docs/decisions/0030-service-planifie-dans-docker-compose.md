@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Gabriel Charland
 ---
@@ -10,7 +10,7 @@ decision-makers: Gabriel Charland
 
 La file d'envoi (ADR 0029) doit être vidée chaque minute. L'image lance un seul processus Flask, et le
 déploiement par sondage (ADR 0017) monte la pile avec un seul `compose.yaml`. Complète l'ADR 0017
-sans le remplacer. Changement OpenSpec : `openspec/changes/notifications-par-courriel/` (`questions.md`, n° 24, 25, 37, 39).
+sans le remplacer. Changement OpenSpec : `openspec/changes/archive/2026-11-29-notifications-par-courriel/` (`questions.md`, n° 24, 25, 37, 39).
 
 ## Options considérées
 

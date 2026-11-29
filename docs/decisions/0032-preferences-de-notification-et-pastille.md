@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Gabriel Charland
 ---
@@ -9,7 +9,7 @@ decision-makers: Gabriel Charland
 ## Contexte et problème
 
 Chaque compte choisit les avis qu'il reçoit, tous désactivés par défaut, comptes existants compris ; une
-pastille l'invite à visiter « Préférences » une fois. Changement OpenSpec : `openspec/changes/notifications-par-courriel/` (`questions.md`, n° 3,
+pastille l'invite à visiter « Préférences » une fois. Changement OpenSpec : `openspec/changes/archive/2026-11-29-notifications-par-courriel/` (`questions.md`, n° 3,
 4, 22, 32, 40).
 
 ## Options considérées
