@@ -51,7 +51,8 @@ dans la session de l'action, avant son commit : un rollback ou un `IntegrityErro
 ne fait rien si le destinataire n'est pas confirmé, est supprimé, n'a pas activé le type, ou si une ligne
 du même type, même auteur, même destinataire et même objet (outil ; paire de comptes pour un contact)
 a moins de 24 h et n'est pas abandonnée ; si cette ligne attend encore, elle pointe désormais vers le
-nouvel objet (une demande retirée puis refaite garde son avis). Appels : `loans.create`, `loans.act` (branche de succès), `contacts.send_request`,
+nouvel objet (une demande retirée puis refaite garde son avis) ; elle est lue `FOR UPDATE`, pour
+qu'une ligne que le service abandonne au même moment ne retienne plus rien. Appels : `loans.create`, `loans.act` (branche de succès), `contacts.send_request`,
 `contacts.accept` (auteur lu avant la suppression), et `catalog.cancel_unstarted_loans`, qui sélectionne
 d'abord `FOR UPDATE` les prêts visés (id, outil, emprunteur, propriétaire), les annule par ids et met
 un `loan_canceled` en file vers l'autre partie de chacun ; ses appelants passent l'auteur de la cascade
@@ -130,6 +131,11 @@ contrôle ni espace, dont `urlsplit` ne rend ni schéma ni hôte ; sinon `index`
 mettent en file vers les autres parties) ; ses lignes terminées restent jusqu'à la purge.
 
 ## Risks / Trade-offs
+
+- Une demande refaite pendant l'envoi de la première (au plus le délai SMTP) n'a pas d'avis propre :
+  la ligne, repointée, part avec les dates de la première ; c'est la règle d'un avis par jour.
+- Deux demandes vivantes du même auteur pour le même outil dans la journée : l'avis suit la dernière ;
+  si elle est retirée, il est abandonné même si la première attend encore.
 
 - Précondition de mise en production (39) : sans `--remove-orphans` dans le script installé, un retour
   arrière de ce changement laisserait tourner le service de la version ratée. La PR « services

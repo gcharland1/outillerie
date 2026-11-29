@@ -133,6 +133,8 @@ def enqueue(kind, recipient_id, actor_id, loan=None, contact_request_id=None):
         )
         .order_by(OutgoingEmail.id.desc())
         .limit(1)
+        # Waits for a pass holding the row: abandoned meanwhile, it no longer holds back.
+        .with_for_update()
     )
     if earlier is not None:
         if earlier.status == OutgoingStatus.PENDING:
