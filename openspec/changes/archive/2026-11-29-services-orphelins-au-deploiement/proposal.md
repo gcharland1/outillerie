@@ -26,4 +26,4 @@ Refs #65.
 
 ## Impact
 
-`deploiement/deployer.py`, `deploiement/installer.sh`, `deploiement/tests/test_deployer.py`.
+`deploiement/deployer.py`, `deploiement/installer.sh`, `deploiement/README.md`, `deploiement/tests/test_deployer.py`.
