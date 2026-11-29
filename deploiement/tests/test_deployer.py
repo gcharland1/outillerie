@@ -145,6 +145,18 @@ def test_rollback_and_deploys_tell_compose_whether_to_migrate(monkeypatch):
     assert [env["APP_TAG"] for env in environments] == ["new", "old"]
 
 
+def test_deploy_removes_services_the_commit_does_not_declare(monkeypatch):
+    commands = []
+    monkeypatch.setattr(
+        deployer, "run", lambda *command, env=None, stdout=None: commands.append(command)
+    )
+
+    deployer.up("new")
+
+    (up,) = commands
+    assert up[4:7] == ("up", "-d", "--remove-orphans")
+
+
 def test_rollback_restarts_the_deployed_commit_without_any_migration(monkeypatch):
     calls = []
     monkeypatch.setattr(
@@ -158,6 +170,7 @@ def test_rollback_restarts_the_deployed_commit_without_any_migration(monkeypatch
     assert checkout == ("git", "checkout", "--quiet", "--detach", "old")
     assert up[:4] == ("docker", "compose", "-p", deployer.COMPOSE_PROJECT)
     assert "--no-build" in up and "downgrade" not in up
+    assert "--remove-orphans" in up
     assert (env["APP_TAG"], env["SKIP_DB_UPGRADE"]) == ("old", "1")
     assert state["failed"] == ["new"] and not state["blocked"]
 
