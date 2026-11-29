@@ -70,7 +70,7 @@ if [[ ! -f $deploiement/etat.json ]]; then
       "si elle ne contient aucune donnée"
   fi
   APP_TAG=$sha compose build app
-  APP_TAG=$sha compose up -d --wait --wait-timeout 120
+  APP_TAG=$sha compose up -d --remove-orphans --wait --wait-timeout 120
   (umask 077 && printf '{"deployed": "%s", "previous": null, "failed": [], "attempts": {}, "blocked": false}\n' \
     "$sha" >"$deploiement/etat.json")
 fi

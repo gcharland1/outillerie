@@ -182,7 +182,9 @@ def compose(*args, tag, stdout=None, skip_db_upgrade=False):
 
 def up(tag, *options, skip_db_upgrade=False):
     wait = ("--wait", "--wait-timeout", str(WAIT_TIMEOUT_SECONDS))
-    compose("up", "-d", *wait, *options, tag=tag, skip_db_upgrade=skip_db_upgrade)
+    compose(
+        "up", "-d", "--remove-orphans", *wait, *options, tag=tag, skip_db_upgrade=skip_db_upgrade
+    )
 
 
 def load_state():
