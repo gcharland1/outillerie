@@ -46,11 +46,12 @@ qu'elle ne connaît pas (ligne laissée en attente, retour arrière) (22, 35).
   `docs/schema.md` à jour.
 
 ### Mise en file (12-14, 19-20, 41)
-`notifications.enqueue(kind, recipient, actor, loan=…, tool=…, contact_request=…)` ajoute la ligne
+`notifications.enqueue(kind, recipient_id, actor_id, loan=…, contact_request_id=…)` ajoute la ligne
 dans la session de l'action, avant son commit : un rollback ou un `IntegrityError` n'envoie rien. Elle
 ne fait rien si le destinataire n'est pas confirmé, est supprimé, n'a pas activé le type, ou si une ligne
 du même type, même auteur, même destinataire et même objet (outil ; paire de comptes pour un contact)
-a moins de 24 h. Appels : `loans.create`, `loans.act` (branche de succès), `contacts.send_request`,
+a moins de 24 h et n'est pas abandonnée ; si cette ligne attend encore, elle pointe désormais vers le
+nouvel objet (une demande retirée puis refaite garde son avis). Appels : `loans.create`, `loans.act` (branche de succès), `contacts.send_request`,
 `contacts.accept` (auteur lu avant la suppression), et `catalog.cancel_unstarted_loans`, qui sélectionne
 d'abord `FOR UPDATE` les prêts visés (id, outil, emprunteur, propriétaire), les annule par ids et met
 un `loan_canceled` en file vers l'autre partie de chacun ; ses appelants passent l'auteur de la cascade
@@ -99,7 +100,7 @@ neuf types seulement.
 
 ### Désabonnement (29, 30 ; ADR 0033)
 Jeton `URLSafeSerializer` (sans horodatage), sel `desabonnement-courriel`, charge
-`{id, email, kind}` ; valide si le compte existe, n'est pas supprimé, a ce courriel (minuscules) et si
+`{id, email, kind}` ; valide si le compte existe, n'est pas supprimé, a exactement ce courriel et si
 le type a un interrupteur. Routes du Blueprint `preferences` :
 - `GET /desabonnement/<jeton>` : page sans effet, `Referrer-Policy: same-origin`, nomme le courriel et
   l'avis ; « Ne plus recevoir » (gris) et « Gérer mes préférences » (`<a class="button">` gris).

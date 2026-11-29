@@ -113,26 +113,33 @@ def set_enabled(user_id, kind, enabled):
 
 def enqueue(kind, recipient_id, actor_id, loan=None, contact_request_id=None):
     """Queues a notice in the action's transaction, unless the recipient would not receive it or
-    the same actor already caused the same notice about the same thing within a day"""
+    the same actor already caused the same notice about the same thing within a day; a notice
+    still waiting then points to the latest object"""
     recipient = db.session.get(User, recipient_id)
     if recipient is None or recipient.deleted_at is not None or not recipient.email_confirmed:
         return
     if kind not in enabled_kinds(recipient_id):
         return
     tool_id = loan.tool_id if loan is not None else None
-    repeated = db.session.scalar(
-        select(
-            exists().where(
-                OutgoingEmail.kind == kind,
-                OutgoingEmail.actor_id == actor_id,
-                OutgoingEmail.recipient_id == recipient_id,
-                OutgoingEmail.tool_id.is_not_distinct_from(tool_id),
-                OutgoingEmail.status != OutgoingStatus.ABANDONED,
-                OutgoingEmail.created_at > func.now() - REPEAT_WINDOW,
-            )
+    earlier = db.session.scalar(
+        select(OutgoingEmail)
+        .where(
+            OutgoingEmail.kind == kind,
+            OutgoingEmail.actor_id == actor_id,
+            OutgoingEmail.recipient_id == recipient_id,
+            OutgoingEmail.tool_id.is_not_distinct_from(tool_id),
+            OutgoingEmail.status != OutgoingStatus.ABANDONED,
+            OutgoingEmail.created_at > func.now() - REPEAT_WINDOW,
         )
+        .order_by(OutgoingEmail.id.desc())
+        .limit(1)
     )
-    if repeated:
+    if earlier is not None:
+        if earlier.status == OutgoingStatus.PENDING:
+            # Still unsent: it now announces the latest object, so a withdrawn request
+            # remade meanwhile is not left without its notice.
+            earlier.loan_id = loan.id if loan is not None else None
+            earlier.contact_request_id = contact_request_id
         return
     db.session.add(
         OutgoingEmail(

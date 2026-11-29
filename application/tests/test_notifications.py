@@ -135,9 +135,13 @@ def test_same_notice_about_the_same_tool_is_queued_once_a_day(mock_app, contacts
     as_alice.post(f"/loans/{loan_of(mock_app, tool)}/withdraw")
     form = {"start": days(4).isoformat(), "end": days(5).isoformat(), "message": ""}
     as_alice.post(f"/loans/new/{tool}", data=form)
+    run_pass(mock_app)
 
-    kinds = [row[0] for row in notices(mock_app)]
-    assert kinds == ["loan_requested", "loan_canceled"]
+    assert [row[0::2] for row in notices(mock_app)] == [
+        ("loan_requested", OutgoingStatus.SENT),
+        ("loan_canceled", OutgoingStatus.SENT),
+    ]
+    assert catalog.french_date(days(4)) in mock_app.extensions["mail_outbox"][0].get_content()
 
 
 def test_two_tools_give_two_notices(mock_app, contacts, as_alice):
@@ -347,10 +351,24 @@ def test_repeated_contact_request_notifies_once(mock_app, ids, as_alice, as_bob)
     as_bob.post(f"/contacts/requests/{request_id}/refuse")
 
     as_alice.post("/contacts/requests", data={"recipient_id": ids["bob"]})
+    run_pass(mock_app)
 
     with mock_app.app_context():
         assert db.session.scalar(select(ContactRequest.id)) is not None
-    assert len(notices(mock_app)) == 1
+    assert notices(mock_app) == [("contact_requested", ids["bob"], OutgoingStatus.SENT)]
+
+
+def test_notice_already_sent_holds_back_the_repeat(mock_app, ids, as_alice, as_bob):
+    enable(mock_app, ids["bob"], "contact_requested")
+    as_alice.post("/contacts/requests", data={"recipient_id": ids["bob"]})
+    run_pass(mock_app)
+    with mock_app.app_context():
+        request_id = db.session.scalar(select(ContactRequest.id))
+    as_bob.post(f"/contacts/requests/{request_id}/refuse")
+
+    as_alice.post("/contacts/requests", data={"recipient_id": ids["bob"]})
+
+    assert notices(mock_app) == [("contact_requested", ids["bob"], OutgoingStatus.SENT)]
 
 
 # The scheduled send
