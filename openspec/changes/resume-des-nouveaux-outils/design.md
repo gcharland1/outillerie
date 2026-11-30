@@ -35,13 +35,15 @@ ou hebdomadaire et `user.id % 7 == today.weekday()`) et dont `digest_since` pré
 (minuit du site, aujourd'hui) : dans une transaction, `UPDATE … SET digest_since = fin WHERE
 digest_since < fin` (un second passage ne trouve plus rien), puis, s'il y a au moins un outil dans
 [`digest_since`, fin) : si une ligne `tools_digest` attend déjà pour ce compte, son `period_end` passe
-à la fin ; sinon une ligne est inscrite avec `period_start` et `period_end`. Une période vide avance
+à la fin, si sa période touche la nouvelle (pas de pause entre elles) et qu'elle n'est pas en
+cours d'envoi ; sinon une ligne est inscrite avec `period_start` et `period_end`. Une période vide avance
 quand même `digest_since`.
 
 ### Rendu et abandon (7, 8, 9, 10, 16, 17)
 Outils : `catalog._visible(destinataire)` et `Tool.created_at` dans [`period_start`, `period_end`), du
 plus récent au plus ancien ; au plus 20 lignes « nom — prénom nom », puis « et N autres ». Noms dont les
-espaces et caractères de contrôle sont ramenés à un espace. `_deliverable` abandonne la ligne si la
+espaces et caractères de contrôle ou de format (inversion bidirectionnelle comprise) sont ramenés à
+un espace. `_deliverable` abandonne la ligne si la
 liste est vide. Lien vers `tools.find` avec `sort=added-desc`. `_send_next` étend sa garde de nuit au
 résumé.
 

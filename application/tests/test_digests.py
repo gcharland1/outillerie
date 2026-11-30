@@ -78,6 +78,11 @@ def digest_since(mock_app, account_id):
         )
 
 
+def ids_of(mock_app, email):
+    with mock_app.app_context():
+        return user_id(email)
+
+
 def run_pass(mock_app):
     with mock_app.app_context():
         return notifications.run_pass()
@@ -405,3 +410,53 @@ def test_frequency_is_kept_when_switched_off(mock_app, ids):
     with mock_app.app_context():
         assert DIGEST not in notifications.enabled_kinds(ids["alice"])
         assert notifications.frequency_of(ids["alice"]) == "daily"
+
+
+def test_pause_while_a_digest_waits_sends_nothing_of_the_pause(mock_app, ids, clock, mail_outbox):
+    subscribe(mock_app, ids["alice"])
+    tool_added(mock_app, ids["bob"], "Scie", -1)
+    queue(mock_app)
+    tool_added(mock_app, ids["bob"], "Perceuse", 0, hour=10)
+    with mock_app.app_context():
+        notifications.set_enabled(ids["alice"], DIGEST, False)
+        notifications.set_enabled(ids["alice"], DIGEST, True)
+        db.session.execute(
+            text("UPDATE notification_preference SET digest_since = :at WHERE kind = :kind"),
+            {"at": moment(0, 11), "kind": DIGEST},
+        )
+        db.session.commit()
+    tool_added(mock_app, ids["bob"], "Ponceuse", 0, hour=12)
+    clock(1)
+
+    queue(mock_app)
+    run_pass(mock_app)
+
+    bodies = " ".join(email.get_content() for email in mail_outbox)
+    assert "Scie" in bodies and "Ponceuse" in bodies and "Perceuse" not in bodies
+
+
+def test_unconfirmed_or_deleted_account_gets_no_digest(mock_app, ids, clock, unconfirmed):
+    denis = ids_of(mock_app, unconfirmed)
+    with mock_app.app_context():
+        make_contact_relation(denis, ids["bob"])
+    subscribe(mock_app, denis)
+    subscribe(mock_app, ids["alice"])
+    with mock_app.app_context():
+        db.session.execute(
+            text('UPDATE "user" SET deleted_at = now() WHERE id = :id'), {"id": ids["alice"]}
+        )
+        db.session.commit()
+    tool_added(mock_app, ids["bob"], "Scie")
+
+    queue(mock_app)
+
+    assert digests(mock_app) == []
+
+
+def test_bidirectional_override_is_removed(mock_app, ids, clock, mail_outbox):
+    subscribe(mock_app, ids["alice"])
+    tool_added(mock_app, ids["bob"], "Scie\u202eetnod")
+
+    run_pass(mock_app)
+
+    assert "- Scie etnod — Bob Gagnon" in mail_outbox[-1].get_content()

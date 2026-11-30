@@ -1,9 +1,9 @@
 """Email notices: the queue filled by actions, the quota and the scheduled send (ADR 0029)."""
 
-import re
 import signal
 import threading
-from datetime import datetime, time, timedelta
+import unicodedata
+from datetime import UTC, datetime, time, timedelta
 from typing import NamedTuple
 
 import click
@@ -40,8 +40,8 @@ FREQUENCIES = {"daily": "Chaque jour", "weekly": "Chaque semaine"}
 DEFAULT_FREQUENCY = "weekly"
 WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 DIGEST_LIMIT = 20
-# Any run of spaces or control characters in a name the user typed becomes one space.
-LOOSE_SPACING = re.compile(r"[\s\x00-\x1f\x7f]+")
+# Control and format characters (bidirectional overrides included) a user typed in a name.
+UNSEEN_CATEGORIES = {"Cc", "Cf", "Zl", "Zp"}
 
 
 class Kind(NamedTuple):
@@ -373,8 +373,13 @@ def _queue_digest(user_id, end):
             )
             .with_for_update()
         )
-        if waiting is not None:
-            # Held back (quota, retry): it now covers both periods rather than a second email.
+        # Held back (quota, retry) and not being sent: it now covers the next period too, unless a
+        # pause stands between them.
+        if (
+            waiting is not None
+            and waiting.period_end == start
+            and waiting.next_attempt_at <= datetime.now(UTC)
+        ):
             waiting.period_end = end
         else:
             db.session.add(
@@ -555,7 +560,9 @@ def _render(row, recipient):
 
 
 def _plain(text):
-    return LOOSE_SPACING.sub(" ", text).strip()
+    """The text on one line: unseen characters and runs of spaces become one space"""
+    shown = "".join(" " if unicodedata.category(c) in UNSEEN_CATEGORIES else c for c in text)
+    return " ".join(shown.split())
 
 
 def _due_in(days):
