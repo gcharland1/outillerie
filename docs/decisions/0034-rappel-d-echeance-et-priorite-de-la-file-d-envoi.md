@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Gabriel Charland
 ---
@@ -11,7 +11,7 @@ decision-makers: Gabriel Charland
 L'issue #65 prévoit un rappel d'échéance à l'emprunteur, au plus un par prêt, au délai qu'il choisit.
 La file d'envoi (ADR 0029) sert aujourd'hui les avis par ancienneté seule, sans travail quotidien ni
 priorité, et les préférences (ADR 0032) n'ont pas de délai. Complète les ADR 0029 et 0032 sans les
-remplacer. Changement OpenSpec : `openspec/changes/rappel-d-echeance-des-prets/` (`questions.md`).
+remplacer. Changement OpenSpec : `openspec/changes/archive/2026-11-29-rappel-d-echeance-des-prets/` (`questions.md`).
 
 ## Options considérées
 

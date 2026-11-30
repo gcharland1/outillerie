@@ -60,6 +60,8 @@ Une révision additive : la colonne nullable et son `CHECK` nommé, l'index uniq
   prêt ou la réception confirmée ; une remise déclarée en retard, après le premier jour, peut recevoir
   son rappel le jour même.
 - Un rappel abandonné (interrupteur coupé avant l'envoi) ou en échec ne repart pas : « au plus un ».
+- Un rappel inscrit pendant « Remise à confirmer » puis retenu (quota, réessai) peut partir le jour où
+  l'emprunteur confirme la réception : le jour de la remise n'est revérifié qu'à l'inscription.
 - Retour arrière vers le changement 1 : les rappels en attente y restent, puis sont arrêtés au retour
   s'ils ont expiré ; un lien de rappel ouvert sous le changement 1 affiche « Ce lien n'est pas valide ».
 - Limites non vérifiables par un test : réception réelle à 8 h dans les messageries.

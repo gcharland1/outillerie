@@ -54,4 +54,4 @@ structure de l'app, outil de dev, convention transverse. Un détail d'implément
 | 0031 | [Un envoi SMTP rend son résultat](0031-un-envoi-smtp-rend-son-resultat.md) | accepted |
 | 0032 | [Préférences de notification et pastille de Préférences](0032-preferences-de-notification-et-pastille.md) | accepted |
 | 0033 | [Désabonnement par lien signé et POST en un clic exempté du CSRF](0033-desabonnement-par-lien-signe-et-post-en-un-clic.md) | accepted |
-| 0034 | [Rappel d'échéance et priorité de la file d'envoi](0034-rappel-d-echeance-et-priorite-de-la-file-d-envoi.md) | proposed |
+| 0034 | [Rappel d'échéance et priorité de la file d'envoi](0034-rappel-d-echeance-et-priorite-de-la-file-d-envoi.md) | accepted |
