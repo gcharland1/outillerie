@@ -1,0 +1,10 @@
+Bonjour {{ recipient.first_name }},
+
+Vos contacts ont ajouté de nouveaux outils :
+
+{% for name, owner in tools %}- {{ name }} — {{ owner }}
+{% endfor %}{% if others %}… et {{ others }} autre{{ "s" if others > 1 }}
+{% endif %}
+Voir les outils dans « Trouver un outil » :
+{{ find_tools }}
+{% include "notifications/_footer.txt" %}

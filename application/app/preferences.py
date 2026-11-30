@@ -57,9 +57,13 @@ def save():
     days_before = request.form.get("days_before", type=int)
     if days_before not in notifications.DAYS_BEFORE:
         days_before = None
+    frequency = request.form.get("frequency")
+    if frequency not in notifications.FREQUENCIES:
+        frequency = None
     for kind in notifications.KINDS:
         delay = days_before if kind == notifications.REMINDER else None
-        notifications.set_enabled(current_user.id, kind, kind in chosen, delay)
+        often = frequency if kind == notifications.DIGEST else None
+        notifications.set_enabled(current_user.id, kind, kind in chosen, delay, often)
     db.session.commit()
     flash(SAVED, "success")
     return redirect(url_for("preferences.show"))
@@ -134,4 +138,8 @@ def _render_show():
         reminder=notifications.REMINDER,
         delays=notifications.DAYS_BEFORE,
         days_before=notifications.days_before_of(current_user.id),
+        digest=notifications.DIGEST,
+        frequencies=notifications.FREQUENCIES,
+        frequency=notifications.frequency_of(current_user.id),
+        weekday=notifications.digest_weekday(current_user.id),
     )

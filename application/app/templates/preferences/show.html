@@ -27,6 +27,14 @@
                 {% endfor %}
             </select>
             {% endif %}
+            {% if kind.name == digest %}
+            <label class="switch-option" for="frequency">Fréquence :</label>
+            <select id="frequency" name="frequency">
+                {% for value, label in frequencies.items() %}
+                <option value="{{ value }}"{% if value == frequency %} selected{% endif %}>{{ label }}{% if value == "weekly" %} (le {{ weekday }}){% endif %}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
             {% endfor %}
         </fieldset>
         {% endfor %}

@@ -44,6 +44,8 @@ erDiagram
     VARCHAR(40) kind PK
     BOOLEAN enabled
     SMALLINT days_before "nullable"
+    VARCHAR(10) frequency "nullable"
+    DATETIME digest_since "nullable"
     DATETIME updated_at
   }
 
@@ -60,6 +62,8 @@ erDiagram
     DATETIME next_attempt_at
     DATETIME created_at
     DATETIME finished_at "nullable"
+    DATETIME period_start "nullable"
+    DATETIME period_end "nullable"
   }
 
   tool {

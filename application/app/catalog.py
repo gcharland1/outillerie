@@ -302,6 +302,16 @@ def recent_since():
     return datetime.combine(first_day, time.min, tzinfo=SITE_TIMEZONE)
 
 
+def tools_added(user_id, start, end):
+    """The tools added in [start, end) that the user sees now, latest first, with their owner"""
+    return db.session.scalars(
+        select(Tool)
+        .options(joinedload(Tool.owner))
+        .where(_visible(user_id), Tool.created_at >= start, Tool.created_at < end)
+        .order_by(Tool.created_at.desc(), Tool.id.desc())
+    ).all()
+
+
 def short_description(description):
     if len(description) <= DESCRIPTION_MAX_LENGTH:
         return description

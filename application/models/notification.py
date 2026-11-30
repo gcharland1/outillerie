@@ -20,10 +20,14 @@ class NotificationPreference(db.Model):
     enabled = db.Column(db.Boolean, nullable=False)
     # The reminder's delay in days; NULL for every other kind (ADR 0034).
     days_before = db.Column(db.SmallInteger, nullable=True)
+    # The digest's frequency and the start of its next period; NULL for other kinds (ADR 0035).
+    frequency = db.Column(db.String(10), nullable=True)
+    digest_since = db.Column(db.DateTime(timezone=True), nullable=True)
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
 
     __table_args__ = (
         db.CheckConstraint("days_before IN (0, 1, 2, 5)", name="days_before_allowed"),
+        db.CheckConstraint("frequency IN ('daily', 'weekly')", name="frequency_allowed"),
     )
 
 
@@ -57,6 +61,9 @@ class OutgoingEmail(db.Model):
     )
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
     finished_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    # A digest's period: the tools listed are rendered from it when sending (ADR 0035).
+    period_start = db.Column(db.DateTime(timezone=True), nullable=True)
+    period_end = db.Column(db.DateTime(timezone=True), nullable=True)
 
     __table_args__ = (
         db.Index(
