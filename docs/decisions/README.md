@@ -56,5 +56,5 @@ structure de l'app, outil de dev, convention transverse. Un détail d'implément
 | 0033 | [Désabonnement par lien signé et POST en un clic exempté du CSRF](0033-desabonnement-par-lien-signe-et-post-en-un-clic.md) | accepted |
 | 0034 | [Rappel d'échéance et priorité de la file d'envoi](0034-rappel-d-echeance-et-priorite-de-la-file-d-envoi.md) | accepted |
 | 0035 | [Résumé des nouveaux outils des contacts](0035-resume-des-nouveaux-outils-des-contacts.md) | accepted |
-| 0036 | [Réinitialiser et changer le mot de passe](0036-reinitialiser-et-changer-le-mot-de-passe.md) | proposed |
-| 0037 | [Règle commune des mots de passe](0037-regle-commune-des-mots-de-passe.md) | proposed |
+| 0036 | [Réinitialiser et changer le mot de passe](0036-reinitialiser-et-changer-le-mot-de-passe.md) | accepted |
+| 0037 | [Règle commune des mots de passe](0037-regle-commune-des-mots-de-passe.md) | accepted |

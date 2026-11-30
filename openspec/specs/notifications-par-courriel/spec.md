@@ -221,7 +221,8 @@ valide ».
 Chaque avis SHALL porter les en-têtes `List-Unsubscribe` (l'adresse du lien) et `List-Unsubscribe-Post`.
 Un POST vers cette adresse avec le corps `List-Unsubscribe=One-Click` MUST désactiver le type de
 l'avis sans jeton anti-CSRF ni connexion. Un lien invalide n'y modifie rien. Les courriels envoyés sur
-le moment (confirmation, déconnexion de tous les appareils) MUST NOT porter ces en-têtes ni de pied de
+le moment (confirmation, déconnexion de tous les appareils, réinitialisation et changement du mot de
+passe) MUST NOT porter ces en-têtes ni de pied de
 désabonnement.
 
 #### Scenario: Un clic depuis la messagerie

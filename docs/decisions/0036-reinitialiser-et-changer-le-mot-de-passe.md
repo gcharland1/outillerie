@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-30
 decision-makers: Gabriel Charland
 ---
@@ -11,7 +11,7 @@ decision-makers: Gabriel Charland
 Aucun utilisateur ne peut reprendre un compte dont il a oublié le mot de passe, ni le changer (issue #67).
 Le lien signé de la confirmation (ADR 0027), la version de session (ADR 0028) et l'envoi compté au quota
 (ADR 0029) existent. Complète les ADR 0020, 0027, 0028 et 0029 sans les remplacer. Changement OpenSpec :
-`openspec/changes/reinitialiser-le-mot-de-passe/` (`questions.md`).
+`openspec/changes/archive/2026-11-30-reinitialiser-le-mot-de-passe/` (`questions.md`).
 
 ## Options considérées
 

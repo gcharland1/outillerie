@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-30
 decision-makers: Gabriel Charland
 ---
@@ -11,7 +11,7 @@ decision-makers: Gabriel Charland
 L'inscription n'impose aucune règle et ne vérifie même pas la confirmation. L'issue #67 fixe une règle
 pour tout nouveau mot de passe : 8 caractères minimum, dont un chiffre, une majuscule et un caractère
 spécial, sans toucher aux mots de passe existants. Complète l'ADR 0012, qui laisse ouverte la validation
-des formulaires. Changement OpenSpec : `openspec/changes/reinitialiser-le-mot-de-passe/`.
+des formulaires. Changement OpenSpec : `openspec/changes/archive/2026-11-30-reinitialiser-le-mot-de-passe/`.
 
 ## Options considérées
 
