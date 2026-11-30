@@ -55,4 +55,4 @@ structure de l'app, outil de dev, convention transverse. Un détail d'implément
 | 0032 | [Préférences de notification et pastille de Préférences](0032-preferences-de-notification-et-pastille.md) | accepted |
 | 0033 | [Désabonnement par lien signé et POST en un clic exempté du CSRF](0033-desabonnement-par-lien-signe-et-post-en-un-clic.md) | accepted |
 | 0034 | [Rappel d'échéance et priorité de la file d'envoi](0034-rappel-d-echeance-et-priorite-de-la-file-d-envoi.md) | accepted |
-| 0035 | [Résumé des nouveaux outils des contacts](0035-resume-des-nouveaux-outils-des-contacts.md) | proposed |
+| 0035 | [Résumé des nouveaux outils des contacts](0035-resume-des-nouveaux-outils-des-contacts.md) | accepted |

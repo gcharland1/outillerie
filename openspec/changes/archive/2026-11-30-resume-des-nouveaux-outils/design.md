@@ -32,7 +32,8 @@ Ni `updated_at` (réécrit à chaque enregistrement) ni la file (purgée après 
 `queue_digests()` est appelé par `run_pass` après `queue_reminders`, à partir de 8 h du site. Pour
 chaque préférence `tools_digest` active, compte confirmé et non supprimé, due (quotidienne, ou
 hebdomadaire dont le jour `user.id % 7` est passé depuis `digest_since`, ce qui rattrape un jour
-manqué) et dont `digest_since` précède la fin de période (minuit du site, aujourd'hui) : dans une transaction, `SELECT digest_since … WHERE digest_since <
+manqué) et dont `digest_since` précède la fin de période (minuit du site,
+aujourd'hui) : dans une transaction, `SELECT digest_since … WHERE digest_since <
 fin FOR UPDATE` (un second passage attend, puis ne trouve plus rien), `UPDATE … SET digest_since =
 fin`, puis, s'il y a au moins un outil dans [`digest_since`, fin) : une ligne `tools_digest` qui
 attend pour ce compte, dont `period_end` égale le début de la nouvelle période (pas de pause entre

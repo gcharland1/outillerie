@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-30
 decision-makers: Gabriel Charland
 ---
@@ -12,7 +12,7 @@ L'issue #65 prévoit un résumé, quotidien ou hebdomadaire, des outils ajoutés
 résumé précédent ou depuis l'activation. La file d'envoi est purgée après 7 jours (ADR 0029), soit la
 durée d'une période hebdomadaire : elle ne peut pas porter la trace d'un résumé comme elle porte celle du
 rappel (ADR 0034). Complète les ADR 0029, 0032 et 0034 sans les remplacer. Changement OpenSpec :
-`openspec/changes/resume-des-nouveaux-outils/` (`questions.md`).
+`openspec/changes/archive/2026-11-30-resume-des-nouveaux-outils/` (`questions.md`).
 
 ## Options considérées
 
@@ -33,7 +33,8 @@ besoin de ligne et que la purge de la file reste la même pour tous les types.
   manqué.
 * La ligne de file porte `period_start` et `period_end` ; la liste des outils est rendue à l'envoi
   (visibilité du jour), et un résumé sans outil visible est abandonné ; une ligne qui attend encore,
-  dont la période touche la nouvelle et qui n'est pas en cours d'envoi, est prolongée au lieu d'en
+  dont la période touche la nouvelle et qui n'est ni en cours d'envoi ni en attente de réessai, est
+  prolongée au lieu d'en
   ajouter une.
 * Fréquence dans `notification_preference.frequency`, nullable, `CHECK IN ('daily', 'weekly')`, lue
   `weekly` quand elle manque. Priorité 2 dans la file.
