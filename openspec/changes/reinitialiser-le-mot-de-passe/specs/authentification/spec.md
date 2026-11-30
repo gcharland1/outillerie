@@ -3,7 +3,7 @@
 ### Requirement: Règle du mot de passe
 Tout nouveau mot de passe, à l'inscription, à la réinitialisation ou au changement depuis le profil,
 MUST compter de 8 à 128 caractères, dont au moins un chiffre (0 à 9), une lettre majuscule (accentuée
-comprise) et un caractère spécial (ni lettre, ni chiffre, ni espace) ; les espaces sont permis. Il
+comprise) et un caractère spécial (ni lettre, ni chiffre 0 à 9, ni espace) ; les espaces sont permis. Il
 n'est jamais rogné ni normalisé. Un mot de passe déjà enregistré, même non conforme, reste valide.
 
 #### Scenario: Conforme

@@ -403,17 +403,50 @@ def test_reset_requires_the_csrf_token(mock_app, csrf_client, user):
 # Logs
 
 
-def test_link_token_is_masked_in_request_lines_and_errors(mock_app, caplog):
+def test_link_token_is_masked_in_request_lines(caplog):
     with caplog.at_level(logging.INFO):
         logging.getLogger("werkzeug").info(
             '"GET /reinitialiser-mot-de-passe/abc.def HTTP/1.1" 200 -'
         )
-        mock_app.logger.error("Exception on /confirmer-courriel/ghi.jkl [GET]")
-        mock_app.logger.error("Exception on /desabonnement/mno.pqr [POST]")
 
     assert "abc.def" not in caplog.text
-    assert "ghi.jkl" not in caplog.text and "mno.pqr" not in caplog.text
     assert "/reinitialiser-mot-de-passe/…" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("module", "path"),
+    [
+        ("password_reset", "/reinitialiser-mot-de-passe/abc.def"),
+        ("email_confirmation", "/confirmer-courriel/abc.def"),
+        ("notifications", "/desabonnement/abc.def"),
+    ],
+)
+def test_link_token_is_masked_in_an_error_report(
+    mock_app, client, caplog, monkeypatch, module, path
+):
+    def fail(token):
+        raise RuntimeError
+
+    target = {"notifications": "unsubscribe_target"}.get(module, "account_of")
+    monkeypatch.setattr(f"app.{module}.{target}", fail)
+    mock_app.config["PROPAGATE_EXCEPTIONS"] = False
+
+    with caplog.at_level(logging.ERROR):
+        response = client.get(path)
+
+    assert response.status_code == 500
+    assert "Exception on" in caplog.text and "abc.def" not in caplog.text
+
+
+def test_unsent_email_keeps_its_link_in_the_development_log(mock_app, client, user, caplog):
+    mock_app.config.update(TESTING=False, SMTP_HOST=None)
+
+    with caplog.at_level(logging.WARNING):
+        request_link(client, user)
+
+    # The body is logged quoted-printable: long lines wrap, but the token is never masked.
+    assert "/reinitialiser-mot-de-passe/" in caplog.text
+    assert "/reinitialiser-mot-de-passe/…" not in caplog.text
 
 
 # Changing it from the profile
@@ -512,15 +545,50 @@ def test_unconfirmed_change_sends_no_notice(mock_app, client, unconfirmed, mail_
     assert mail_outbox == []
 
 
-def test_deleted_account_cannot_change(mock_app, client, user):
+def test_account_deleted_during_the_change_is_not_changed(mock_app, client, user, monkeypatch):
     login(client, user)
-    with mock_app.app_context():
+
+    def delete_then_read():
+        # After the session was loaded, before the account's row is locked.
         db.session.execute(text('UPDATE "user" SET deleted_at = now()'))
         db.session.commit()
+        return False
+
+    monkeypatch.setattr("app.profile.login_remembered", delete_then_read)
 
     response = change(client)
 
     assert response.headers["Location"].startswith("/login")
+    assert can_log_in(mock_app, user, USER_PASSWORD)
+
+
+def test_failed_notice_still_changes_the_password(mock_app, client, user, monkeypatch):
+    login(client, user)
+    monkeypatch.setattr("app.mail.send", lambda *args: False)
+
+    response = change(client)
+
+    assert response.headers["Location"] == "/profile"
+    assert can_log_in(mock_app, user, NEW_PASSWORD)
+
+
+def test_notice_greets_by_first_name_without_unsubscribe(client, user, mail_outbox):
+    login(client, user)
+
+    change(client)
+
+    email = mail_outbox[-1]
+    assert email.get_content().startswith("Bonjour Alice,")
+    assert "List-Unsubscribe" not in email
+
+
+def test_failed_link_email_gets_the_same_answer(client, user, monkeypatch):
+    monkeypatch.setattr("app.mail.send", lambda *args: False)
+
+    response = request_link(client, user)
+
+    assert response.headers["Location"] == "/login"
+    assert NEUTRAL in page_text(client.get("/login"))
 
 
 def test_visitor_cannot_change(client, user):

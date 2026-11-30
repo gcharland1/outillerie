@@ -26,7 +26,8 @@ Option retenue : « une fonction partagée », parce que la règle s'applique à
 composition est la décision de l'utilisateur.
 
 * 8 à 128 caractères comptés dans la chaîne reçue ; au moins un chiffre 0-9, une lettre majuscule
-  (accentuée comprise) et un caractère ni lettre, ni chiffre, ni espace ; espaces permis.
+  (accentuée comprise) et un caractère ni lettre, ni chiffre 0-9, ni espace (un chiffre d'une autre
+  écriture ou un exposant compte donc comme spécial) ; espaces permis.
 * Jamais rogné ni normalisé : les hachages existants restent comparables.
 * Les mots de passe existants, même non conformes, restent valides pour se connecter, supprimer le compte
   et confirmer un changement ; rien n'est forcé à la connexion.

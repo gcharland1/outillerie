@@ -59,8 +59,9 @@ avis si le courriel est confirmé, `flash` et retour à « Mon profil ». Bouton
 confirmation : la saisie du mot de passe actuel en tient lieu (17).
 
 ### Journaux (20)
-Le filtre de `mail.py` masque aussi `/reinitialiser-mot-de-passe/` et est posé sur `app.logger` en plus
-de `werkzeug` : la trace d'une erreur 500 contient le chemin.
+Le filtre de `mail.py` masque aussi `/reinitialiser-mot-de-passe/`. Sur `app.logger`, une variante ne
+masque que les rapports d'erreur (« Exception on … », qui contiennent le chemin) : un courriel non
+envoyé, écrit dans ce journal en développement, garde son lien utilisable.
 
 ### Schéma (26)
 Une révision additive : `user.password_reset_sent_at timestamptz NULL`. Les types d'envoi n'ont pas de
