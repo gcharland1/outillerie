@@ -8,31 +8,31 @@
             <h3>Créer un compte utilisateur</h3>
         </header>
 
-        <!-- TODO: Ajouter des validateurs WTForm -->
         <form action="/register" method="POST">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <label for="email">Courriel:</label>
-            <input type="email" name="email" id="email" autocomplete="username" required />
+            <input type="email" name="email" id="email" value="{{ values.email }}" autocomplete="username" required />
 
             <div class="row">
                 <div class="col-6">
                     <label for="password">Mot de passe:</label>
-                    <input type="password" name="password" required />
+                    <input type="password" name="password" id="password" autocomplete="new-password" required />
                 </div>
                 <div class="col-6">
                     <label for="confirm_password">Confirmer le mot de passe:</label>
-                    <input type="password" name="confirm_password" required />
+                    <input type="password" name="confirm_password" id="confirm_password" autocomplete="new-password" required />
                 </div>
             </div>
+            <p class="text-grey">{{ password_help }}</p>
 
             <div class="row">
                 <div class="col-6">
                     <label for="first_name">Prénom:</label>
-                    <input type="text" name="first_name" required />
+                    <input type="text" name="first_name" id="first_name" value="{{ values.first_name }}" required />
                 </div>
                 <div class="col-6">
                     <label for="last_name">Nom:</label>
-                    <input type="text" name="last_name" required />
+                    <input type="text" name="last_name" id="last_name" value="{{ values.last_name }}" required />
                 </div>
             </div>
 

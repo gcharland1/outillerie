@@ -163,3 +163,11 @@ Les lignes de requête que l'app journalise MUST NOT contenir le jeton d'un lien
 #### Scenario: Ligne de requête masquée
 - **WHEN** Alice ouvre le lien de confirmation
 - **THEN** la ligne de requête journalisée par l'app contient le chemin de la page de confirmation sans le jeton
+
+### Requirement: Confirmation par la réinitialisation du mot de passe
+Une réinitialisation du mot de passe par le lien reçu SHALL confirmer le courriel du compte s'il ne
+l'était pas : recevoir le lien prouve l'accès à l'adresse.
+
+#### Scenario: Confirmé par la réinitialisation
+- **WHEN** Denis, non confirmé, réinitialise son mot de passe
+- **THEN** il peut emprunter et accepter des demandes, sans autre confirmation

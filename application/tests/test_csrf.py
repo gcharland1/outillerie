@@ -3,7 +3,7 @@ from html import unescape
 import pytest
 
 from models import Tool, User
-from tests.conftest import MINUTE, USER_PASSWORD, log_in_with_page_token, token_in
+from tests.conftest import MINUTE, NEW_PASSWORD, USER_PASSWORD, log_in_with_page_token, token_in
 
 CSRF_FIELD = 'name="csrf_token"'
 REFUSAL_MESSAGE = "Le formulaire a expiré ou est invalide. Rechargez la page et réessayez."
@@ -38,7 +38,8 @@ def test_register_without_token_creates_no_account(mock_app, csrf_client):
     response = csrf_client.post(
         "/register",
         data={
-            "password": "motdepasse",
+            "password": NEW_PASSWORD,
+            "confirm_password": NEW_PASSWORD,
             "first_name": "Bob",
             "last_name": "Gagnon",
             "email": "bob@example.com",

@@ -6,12 +6,12 @@ from werkzeug.security import check_password_hash
 
 from app import auth as auth_module
 from models.user import User
-from tests.conftest import USER_PASSWORD
+from tests.conftest import NEW_PASSWORD, USER_PASSWORD
 
 SIGN_UP_FORM = {
     "email": "bob@example.com",
-    "password": "motdepasse",
-    "confirm_password": "motdepasse",
+    "password": NEW_PASSWORD,
+    "confirm_password": NEW_PASSWORD,
     "first_name": "Bob",
     "last_name": "Gagnon",
 }

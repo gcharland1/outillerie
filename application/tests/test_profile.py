@@ -13,6 +13,7 @@ from app.contacts import lock_live_accounts
 from app.extensions import db
 from models import ContactRelation, ContactRequest, Loan, LoanStatus, Tool, ToolCondition, User
 from tests.conftest import (
+    NEW_PASSWORD,
     USER_PASSWORD,
     add_loan,
     add_tool,
@@ -846,7 +847,8 @@ def test_deleted_accounts_email_is_free(mock_app, ids, as_alice):
         "/register",
         data={
             "email": "alice@example.com",
-            "password": USER_PASSWORD,
+            "password": NEW_PASSWORD,
+            "confirm_password": NEW_PASSWORD,
             "first_name": "Alice",
             "last_name": "Tremblay",
         },

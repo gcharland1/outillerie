@@ -16,6 +16,8 @@ from tests.factories import make_loan, make_tool
 
 CI_DATABASE_URL = "postgresql+psycopg://outillerie:outillerie@localhost:5432/outillerie"
 USER_PASSWORD = "secret123"
+# A new password follows the rule (ADR 0037); USER_PASSWORD stays an account's older one.
+NEW_PASSWORD = "Outil-2026"
 MINUTE = 60
 
 

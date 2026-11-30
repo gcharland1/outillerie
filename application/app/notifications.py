@@ -111,6 +111,8 @@ SECTIONS = (LOANS, CONTACTS)
 # Emails sent on the spot: counted in the quota, never held back, no preference (ADR 0029).
 EMAIL_CONFIRMATION = "email_confirmation"
 LOGOUT_ALL_NOTICE = "logout_all_notice"
+PASSWORD_RESET = "password_reset"
+PASSWORD_CHANGED_NOTICE = "password_changed_notice"
 
 cli = AppGroup("courriels", help="File d'envoi des courriels.")
 

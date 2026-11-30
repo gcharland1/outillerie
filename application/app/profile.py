@@ -5,13 +5,23 @@ import re
 import secrets
 from typing import NamedTuple
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
-from flask_login import current_user, login_required, logout_user
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from flask_login import current_user, login_remembered, login_required, login_user, logout_user
 from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.orm import joinedload
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from app import auth, catalog, email_confirmation, loans, notifications, photos, text_search
+from app import (
+    auth,
+    catalog,
+    email_confirmation,
+    loans,
+    notifications,
+    password_reset,
+    passwords,
+    photos,
+    text_search,
+)
 from app.extensions import db
 from models.contact import ContactRelation, ContactRequest
 from models.loan import Loan
@@ -31,6 +41,9 @@ PHONE_INVALID = (
 )
 LOANS_IN_PROGRESS = "Tous vos prêts en cours doivent être complétés avant de supprimer votre compte"
 MISMATCH = "Le nom ou le mot de passe ne correspond pas"
+CURRENT_PASSWORD_INVALID = "Le mot de passe actuel est invalide"
+SAME_PASSWORD = "Le nouveau mot de passe doit être différent de l'actuel."
+PASSWORD_CHANGED = "Votre mot de passe a été changé"
 LOGGED_OUT_SUBJECT = "Vos appareils ont été déconnectés"
 LOGGED_OUT_BODY = (
     "Bonjour {name},\n\n"
@@ -116,6 +129,48 @@ def resend_confirmation():
     db.session.commit()
     email_confirmation.send_link(account)
     flash(email_confirmation.SENT.format(email=account.email), "success")
+    return redirect(url_for("profile.show"))
+
+
+@bp.route("/password", methods=["POST"])
+@login_required
+def change_password():
+    # Read before the version turns: the cookie still decodes to this device's choice.
+    remember = login_remembered()
+    account = db.session.scalar(
+        select(User)
+        .where(User.id == current_user.id, User.deleted_at.is_(None))
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if account is None:
+        logout_user()
+        return redirect(url_for("auth.login"))
+    current = request.form.get("current_password", "")
+    new = request.form.get("password", "")
+    errors = []
+    if not check_password_hash(account.password, current):
+        errors.append(CURRENT_PASSWORD_INVALID)
+    errors += passwords.errors(new, request.form.get("confirm_password", ""))
+    if not errors and check_password_hash(account.password, new):
+        errors.append(SAME_PASSWORD)
+    if errors:
+        db.session.rollback()
+        for error in errors:
+            flash(error)
+        values = {"address": current_user.address or "", "phone": current_user.phone or ""}
+        return _render_show(values)
+    account.password = generate_password_hash(new, method="pbkdf2:sha256")
+    # Refuses every other session and remember cookie of the account (ADR 0028).
+    account.session_version += 1
+    db.session.commit()
+    # This device gets the new version; its session, and so its CSRF token, stays.
+    login_user(account, remember=remember)
+    if not remember:
+        session["_remember"] = "clear"
+    if account.email_confirmed:
+        password_reset.send_changed_notice(account.id, account.email, account.first_name)
+    flash(PASSWORD_CHANGED, "success")
     return redirect(url_for("profile.show"))
 
 
@@ -280,7 +335,10 @@ def _is_full_name(name):
 
 def _render_show(values):
     return render_template(
-        "profile/show.html", values=values, loans_in_progress=loans_in_progress(current_user.id)
+        "profile/show.html",
+        values=values,
+        loans_in_progress=loans_in_progress(current_user.id),
+        password_help=passwords.HELP,
     )
 
 
