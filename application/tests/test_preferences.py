@@ -64,7 +64,7 @@ def test_page_shows_both_sections_all_switches_off(logged_in_client):
 
     assert "<h3>Notifications par courriel</h3>" in text
     assert "<legend>Prêts</legend>" in text and "<legend>Contacts</legend>" in text
-    assert text.count('role="switch"') == 9
+    assert text.count('role="switch"') == 10
     assert "checked" not in text
     assert '<button type="submit" class="button primary">Enregistrer</button>' in text
     for kind in notifications.KINDS.values():
@@ -96,7 +96,7 @@ def test_unknown_kind_is_ignored(mock_app, logged_in_client, user):
 
     assert enabled(mock_app, user) == {"loan_requested"}
     with mock_app.app_context():
-        assert db.session.scalar(select(func.count()).select_from(NotificationPreference)) == 9
+        assert db.session.scalar(select(func.count()).select_from(NotificationPreference)) == 10
 
 
 def test_second_tab_wins(mock_app, user):
@@ -221,7 +221,7 @@ def test_altered_link_is_invalid(client, token):
 
 
 def test_link_of_an_unknown_kind_is_invalid(mock_app, client, bob):
-    token = link_token(mock_app, bob, "loan_reminder")
+    token = link_token(mock_app, bob, "tools_digest")
 
     assert "Ce lien n'est pas valide" in page_text(client.get(f"/desabonnement/{token}"))
 

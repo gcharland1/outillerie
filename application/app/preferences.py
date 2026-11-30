@@ -54,8 +54,12 @@ def save():
         logout_user()
         return redirect(url_for("auth.login"))
     chosen = set(request.form.getlist("kind"))
+    days_before = request.form.get("days_before", type=int)
+    if days_before not in notifications.DAYS_BEFORE:
+        days_before = None
     for kind in notifications.KINDS:
-        notifications.set_enabled(current_user.id, kind, kind in chosen)
+        delay = days_before if kind == notifications.REMINDER else None
+        notifications.set_enabled(current_user.id, kind, kind in chosen, delay)
     db.session.commit()
     flash(SAVED, "success")
     return redirect(url_for("preferences.show"))
@@ -123,4 +127,11 @@ def _render_show():
         (section, [kind for kind in notifications.KINDS.values() if kind.section == section])
         for section in notifications.SECTIONS
     ]
-    return render_template("preferences/show.html", sections=sections, enabled=enabled)
+    return render_template(
+        "preferences/show.html",
+        sections=sections,
+        enabled=enabled,
+        reminder=notifications.REMINDER,
+        delays=notifications.DAYS_BEFORE,
+        days_before=notifications.days_before_of(current_user.id),
+    )

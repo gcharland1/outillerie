@@ -40,6 +40,7 @@ EXPECTED_CONSTRAINT_NAMES = {
     "notification_preference": {
         "pk_notification_preference",
         "fk_notification_preference_user_id_user",
+        "ck_notification_preference_days_before_allowed",
     },
     "outgoing_email": {
         "pk_outgoing_email",
@@ -52,6 +53,7 @@ EXPECTED_CONSTRAINT_NAMES = {
         "ix_outgoing_email_due",
         "ix_outgoing_email_finished",
         "ix_outgoing_email_repeat",
+        "uq_outgoing_email_loan_reminder",
     },
     "email_quota": {"pk_email_quota"},
 }

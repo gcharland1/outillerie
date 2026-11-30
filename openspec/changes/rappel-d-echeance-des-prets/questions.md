@@ -1,0 +1,32 @@
+# Questions — rappel d'échéance des prêts (changement 2 de 3)
+
+Issue traitée : #65 « Recevoir des notifications par courriel », deuxième des trois changements décidés au
+tri : le rappel d'échéance. Le changement 1 (`openspec/changes/archive/2026-11-29-notifications-par-courriel/`,
+ADR 0029 à 0033) a livré la page Préférences, la file d'envoi, le quota et le service planifié. Le
+changement 3 (résumé des nouveaux outils) suivra ; la PR référence #65 sans la fermer.
+Entrées : le dernier commentaire de tri de #65 (`understood`, 2026-11-27 19:55, « Tri »), le changement 1,
+puis quatre agents (code, specs et ADR, cas limites, antériorité).
+
+| # | Question | Réponse | Source | Décidé par |
+|---|----------|---------|--------|------------|
+| 1 | Destinataire et délais ? | L'emprunteur seul ; délai au choix : le jour même, la veille, 2 jours ou 5 jours avant ; aucun rattrapage après l'échéance | Tri | utilisateur |
+| 2 | Par défaut ? | Désactivé, comme tout avis ; « la veille » proposé à l'activation | Tri | utilisateur |
+| 3 | Combien par prêt ? | Au plus un rappel par prêt | Tri | convention (tri) |
+| 4 | Prêts visés | Remis ou en cours : « Remise à confirmer » et « Prêté » (`catalog.HANDED_OVER`, le même ensemble que le retard) ; ni « Retour à confirmer » ni un prêt accepté non remis | Tri ; `catalog.py:49,355-357` ; spec `suivi-des-prets` l.109-112 | convention |
+| 5 | Déclenchement | À chaque passage du service : tout prêt visé dont l'échéance tombe aujourd'hui ou dans les `days_before` jours, sans rappel déjà inscrit, reçoit le sien ; couvre un prêt plus court que le délai, un passage manqué et un délai changé avant l'inscription ; l'échéance ne change jamais après la création | Tri ; `loans.py:262` (seule écriture de `end_date`) | convention |
+| 6 | Activation ou délai allongé alors que la fenêtre est ouverte | Le rappel part au passage suivant : il porte sur un état présent (l'outil est à rendre), pas sur une action passée ; la règle « activation tardive » des avis d'action ne s'applique pas | Tri (« couvre un passage manqué ») ; spec `notifications-par-courriel` l.12-13 | convention (ajoutée) |
+| 7 | Trace « au plus un » | La ligne de la file (`loan_reminder`, prêt), quel que soit son statut (envoyée, en attente, abandonnée, en échec) ; elle survit à la fenêtre : créée au plus tôt 5 jours avant l'échéance, purgée au plus tôt 7 jours après sa fin ; index unique partiel par prêt et `INSERT … ON CONFLICT DO NOTHING` contre deux passages simultanés ; invariant au design : délai maximal < conservation | `notifications.py:27,305-311` ; `models/notification.py:31` | convention |
+| 8 | Inscription | Fonction propre aux rappels, pas `enqueue` : sa limite de 24 h par outil et son repointage feraient partager un rappel à deux prêts successifs du même outil | `notifications.py:124-145` | convention |
+| 9 | Priorité dans la file | Avis causés par une action (informatifs compris), puis rappels, puis résumés (changement 3), par ancienneté ; priorité portée par le type dans le code (`ORDER BY CASE kind`), sans colonne | Tri ; `notifications.py:225` (aucune priorité aujourd'hui) | convention |
+| 10 | Abandon à l'envoi | Rappel abandonné si le prêt n'est plus remis ou en cours, ou si l'échéance est passée (le retard commence le lendemain) ; un rappel en attente revenu après un retour arrière est donc arrêté | Tri ; spec `suivi-des-prets` l.110-111 | convention |
+| 11 | Préférence | Interrupteur « Rappel d'échéance », dernier de « Prêts », et une liste des quatre délais, sans JavaScript, « la veille » présélectionnée sans valeur enregistrée ; colonne nullable `notification_preference.days_before` avec `CHECK IN (0,1,2,5)` ; délai hors liste ignoré, valeur enregistrée gardée ; le délai survit à une désactivation et à un désabonnement | Tri ; ADR 0007, 0032 ; `preferences.py:56-58` | convention |
+| 12 | Contenu | Objet fixe « Rappel : un outil à rendre » ; corps : l'outil, le prêteur, la date de fin et « aujourd'hui », « demain » ou « dans N jours » calculé à l'envoi, lien vers « Mes prêts », pied commun ; ni adresse ni téléphone | Spec « Contenu d'un avis » ; ADR 0027 | convention |
+| 13 | Désabonnement | Le lien d'un rappel coupe le rappel seul et garde le délai ; en un clic de même | ADR 0033 ; `preferences.py:93-105` | dépôt |
+| 14 | Compte supprimé, non confirmé | Mêmes filtres à l'inscription et à l'envoi ; un compte qui a un prêt remis ne peut pas être supprimé | `profile.py:184` ; `notifications.py:276-279` | dépôt |
+| 15 | Prêt revenu à « Prêté » après un « Pas reçu » sur son retour | Un rappel s'il n'en a jamais eu et que l'échéance est encore dans le délai ; sinon rien (trace) | Règle n° 3 | convention |
+| 16 | Avis de retard, rappel au prêteur | Hors périmètre (le retard reste une pastille) ; la phrase « le retard relève du changement 2 » du changement 1 était inexacte | Tri ; archive `2026-11-19-gestion-des-prets/questions.md` l.42 | convention |
+| 17 | Retour arrière vers le changement 1 | Colonne nullable et index ignorés par l'ancien code ; rappels laissés en attente, arrêtés au retour par le n° 10 ; un lien de rappel ouvert sous le changement 1 est « pas valide » (limite acceptée) | `notifications.py:187,223` ; ADR 0007, 0017 | convention |
+| 18 | Specs touchées | Deltas de `notifications-par-courriel` (rappel, ordre d'envoi, avis caduc, limite de 24 h réservée aux avis d'action, activation) et `preferences` (section, délai) ; rien dans `suivi-des-prets`, `demandes-d-emprunt`, `prets` | Specs principales | convention |
+| 19 | ADR | 0034 « Rappel d'échéance et priorité de la file », complète 0029 (priorité, travail à chaque passage, trace unique, heure) et 0032 (`days_before`, dixième type) | `docs/decisions/README.md` ; ADR 0029, 0032 | convention |
+| 20 | Heure d'envoi | 8 h, heure du site : un rappel qui entre dans sa fenêtre la nuit attend 8 h ; un rappel trouvé dans la journée (remise l'après-midi, interrupteur activé) part au passage suivant | Réponse de l'utilisateur (session du 2026-11-29) | utilisateur |
+| 21 | Prêt remis le jour même où sa fenêtre est déjà ouverte | Pas de rappel le jour de la remise ; il peut partir dès le lendemain si l'échéance n'est pas passée. Une remise déclarée n'a pas d'horodatage : le jour de la remise est le premier jour du prêt, ou le jour où l'emprunteur a confirmé la réception (`lent_at`) | Réponse de l'utilisateur (session du 2026-11-29) ; `loans.py:79-84` (seul « receive » horodate) | utilisateur |

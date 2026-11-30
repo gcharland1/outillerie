@@ -19,6 +19,14 @@
                 <input type="checkbox" role="switch" name="kind" value="{{ kind.name }}"{% if kind.name in enabled %} checked{% endif %}>
                 <span>{{ kind.label }}</span>
             </label>
+            {% if kind.name == reminder %}
+            <label class="switch-option" for="days_before">Délai du rappel :</label>
+            <select id="days_before" name="days_before">
+                {% for days, label in delays.items() %}
+                <option value="{{ days }}"{% if days == days_before %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
             {% endfor %}
         </fieldset>
         {% endfor %}
