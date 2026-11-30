@@ -10,14 +10,15 @@ from sqlalchemy import text
 from app import catalog, email_confirmation, mail
 from app.extensions import db
 from models import Loan, LoanStatus
-from tests.conftest import USER_PASSWORD, add_loan, add_tool, login, token_in
+from tests.conftest import NEW_PASSWORD, USER_PASSWORD, add_loan, add_tool, login, token_in
 from tests.factories import make_contact_relation, make_contact_request, user_id
 
 SITE_URL = "https://outillerie.example.com"
 DAY = 24 * 60 * 60
 NEWCOMER = {
     "email": "eve@example.com",
-    "password": "motdepasse",
+    "password": NEW_PASSWORD,
+    "confirm_password": NEW_PASSWORD,
     "first_name": "Ève",
     "last_name": "Lavoie",
 }

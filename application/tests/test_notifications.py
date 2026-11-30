@@ -8,7 +8,7 @@ from sqlalchemy import select, text
 from app import catalog, mail, notifications
 from app.extensions import db
 from models import ContactRequest, EmailQuota, LoanStatus, OutgoingEmail, OutgoingStatus, Tool
-from tests.conftest import USER_PASSWORD, add_loan, add_tool, login
+from tests.conftest import NEW_PASSWORD, USER_PASSWORD, add_loan, add_tool, login
 from tests.factories import make_contact_relation, make_contact_request, user_id
 
 TODAY = catalog.site_today()
@@ -492,7 +492,8 @@ def test_confirmation_beyond_the_quota_is_sent_and_counted(mock_app, client, mai
             "first_name": "Eve",
             "last_name": "Ouellet",
             "email": "eve@example.com",
-            "password": "motdepasse",
+            "password": NEW_PASSWORD,
+            "confirm_password": NEW_PASSWORD,
         },
     )
 

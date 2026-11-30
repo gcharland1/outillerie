@@ -32,7 +32,7 @@ def create_app(test_config=None):
     """Creates an app and sets it's routes, using test_config instead of the environment if given"""
 
     app = _initialize_app(test_config)
-    mail.mask_confirmation_tokens()
+    mail.mask_confirmation_tokens(app.logger)
     # Trust only the scheme set by the single proxy in front of the app (ADR 0015).
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=0, x_proto=1)
     db.init_app(app)

@@ -34,6 +34,24 @@
 </section>
 <section class="card">
     <header>
+        <h3>Changer mon mot de passe</h3>
+    </header>
+    <form action="{{ url_for('profile.change_password') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="current_password">Mot de passe actuel:</label>
+        <input type="password" name="current_password" id="current_password" autocomplete="current-password" required />
+        <label for="new_password">Nouveau mot de passe:</label>
+        <input type="password" name="password" id="new_password" autocomplete="new-password" required />
+        <label for="confirm_password">Confirmer le nouveau mot de passe:</label>
+        <input type="password" name="confirm_password" id="confirm_password" autocomplete="new-password" required />
+        <p class="text-grey">{{ password_help }}</p>
+        <div class="actions">
+            <button type="submit" class="button primary">Changer mon mot de passe</button>
+        </div>
+    </form>
+</section>
+<section class="card">
+    <header>
         <h3>Déconnecter tous mes appareils</h3>
     </header>
     <p>Ferme votre session sur tous vos appareils, celui-ci compris.</p>

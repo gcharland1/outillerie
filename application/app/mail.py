@@ -71,9 +71,11 @@ def _connection(config):
 
 
 class ConfirmationTokenFilter(logging.Filter):
-    """Masks the token of a confirmation or unsubscribe link in the request lines Werkzeug logs"""
+    """Masks the token of a confirmation, unsubscribe or reset link in the lines logged"""
 
-    TOKEN = re.compile(r"(/confirmer-courriel/|/desabonnement/)[^\s?\"]+")
+    TOKEN = re.compile(
+        r"(/confirmer-courriel/|/desabonnement/|/reinitialiser-mot-de-passe/)[^\s?\"]+"
+    )
 
     def filter(self, record):
         masked = self.TOKEN.sub(r"\1…", record.getMessage())
@@ -81,7 +83,10 @@ class ConfirmationTokenFilter(logging.Filter):
         return True
 
 
-def mask_confirmation_tokens():
-    logger = logging.getLogger("werkzeug")
-    if not any(isinstance(f, ConfirmationTokenFilter) for f in logger.filters):
-        logger.addFilter(ConfirmationTokenFilter())
+def mask_confirmation_tokens(app_logger=None):
+    """Masks link tokens in Werkzeug's request lines and in the app's own log, whose error
+    reports name the request path"""
+    loggers = [logging.getLogger("werkzeug")] + ([app_logger] if app_logger else [])
+    for logger in loggers:
+        if not any(isinstance(f, ConfirmationTokenFilter) for f in logger.filters):
+            logger.addFilter(ConfirmationTokenFilter())

@@ -13,10 +13,10 @@ from flask import (
 )
 from flask_login import current_user, login_remembered, login_user, logout_user
 from flask_login.signals import user_loaded_from_cookie
-from sqlalchemy import func, update
+from sqlalchemy import func, select, update
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from app import email_confirmation
+from app import email_confirmation, password_reset, passwords
 from app.extensions import db
 from models.user import User
 
@@ -29,15 +29,20 @@ bp = Blueprint("auth", __name__)
 @bp.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
-        # TODO: Valider les mdp
         email = request.form.get("email", "").strip()
-        password = request.form.get("password")
-        first_name = request.form.get("first_name")
-        last_name = request.form.get("last_name")
+        password = request.form.get("password", "")
+        first_name = request.form.get("first_name", "")
+        last_name = request.form.get("last_name", "")
 
+        errors = passwords.errors(password, request.form.get("confirm_password", ""))
         if _account_with(email):
-            flash("Le courriel est déjà utilisé")
-            return render_template("sign_up.html")
+            errors.insert(0, "Le courriel est déjà utilisé")
+        if errors:
+            for error in errors:
+                flash(error)
+            # Never the passwords.
+            values = {"email": email, "first_name": first_name, "last_name": last_name}
+            return render_template("sign_up.html", values=values, password_help=passwords.HELP)
 
         hashed_password = generate_password_hash(password, method="pbkdf2:sha256")
 
@@ -56,7 +61,7 @@ def register():
         flash(f"Compte créé. Un courriel de confirmation a été envoyé à {email}.", "success")
         return redirect(url_for("auth.login"))
 
-    return render_template("sign_up.html")
+    return render_template("sign_up.html", values={}, password_help=passwords.HELP)
 
 
 def safe_next(value):
@@ -128,6 +133,91 @@ def confirm_email():
     if current_user.is_authenticated:
         return redirect(url_for("profile.show"))
     return redirect(url_for("auth.login"))
+
+
+@bp.route("/mot-de-passe-oublie", methods=["GET", "POST"])
+def forgot_password():
+    if request.method == "GET":
+        return render_template("forgot_password.html")
+    email = request.form.get("email", "").strip()
+    account = db.session.scalar(
+        select(User)
+        .where(func.lower(User.email) == func.lower(email), User.deleted_at.is_(None))
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if account is not None:
+        # The statement's own time: now() is when the transaction began, before the lock wait.
+        now = db.session.scalar(select(func.clock_timestamp()))
+        sent_at = account.password_reset_sent_at
+        if sent_at is None or now - sent_at >= password_reset.REQUEST_DELAY:
+            account.password_reset_sent_at = now
+            db.session.commit()
+            password_reset.send_link(account)
+    db.session.rollback()
+    # The same answer whatever happened: it never tells whether the email has an account.
+    flash(password_reset.REQUESTED, "success")
+    return redirect(url_for("auth.login"))
+
+
+@bp.route("/reinitialiser-mot-de-passe/<token>")
+def reset_password_page(token):
+    account, error = password_reset.account_of(token)
+    return _render_reset_password(token if account else None, error)
+
+
+@bp.route("/reinitialiser-mot-de-passe", methods=["POST"])
+def reset_password():
+    # The link's account, never the session's; the link wins over a password error.
+    token = request.form.get("token", "")
+    claims, error = password_reset.claims_of(token)
+    if claims is None or password_reset.account_of(token)[0] is None:
+        return _render_reset_password(None, error or password_reset.INVALID)
+    password = request.form.get("password", "")
+    errors = passwords.errors(password, request.form.get("confirm_password", ""))
+    if errors:
+        for message in errors:
+            flash(message)
+        return _render_reset_password(token, None)
+    account = db.session.execute(
+        update(User)
+        .where(
+            User.id == claims["id"],
+            func.lower(User.email) == func.lower(claims["email"]),
+            User.deleted_at.is_(None),
+            User.session_version == claims["session_version"],
+        )
+        .values(
+            password=generate_password_hash(password, method="pbkdf2:sha256"),
+            session_version=User.session_version + 1,
+            email_confirmed_at=func.coalesce(User.email_confirmed_at, func.now()),
+        )
+        .returning(User.id, User.email, User.first_name)
+        .execution_options(synchronize_session=False)
+    ).one_or_none()
+    db.session.commit()
+    if account is None:
+        return _render_reset_password(None, password_reset.INVALID)
+    end_session()
+    # After end_session, which clears the session and its messages.
+    flash(password_reset.RESET, "success")
+    password_reset.send_changed_notice(account.id, account.email, account.first_name)
+    return redirect(url_for("auth.login"))
+
+
+def _render_reset_password(token, error):
+    response = make_response(
+        render_template(
+            "reset_password.html",
+            token=token,
+            error=error,
+            expired=error == password_reset.EXPIRED,
+            password_help=passwords.HELP,
+        )
+    )
+    response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 def _render_confirm_email(token, error):
