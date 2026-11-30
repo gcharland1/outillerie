@@ -29,10 +29,12 @@ besoin de ligne et que la purge de la file reste la même pour tous les types.
   période due, même vide, par un `UPDATE … WHERE digest_since < fin` qui rend deux passages
   idempotents ; changer de fréquence ne perd ni ne double rien.
 * La période se termine à minuit, heure du site, le jour dû ; le résumé part à partir de 8 h ;
-  l'hebdomadaire est dû le jour `user.id % 7` (0 = lundi).
+  l'hebdomadaire est dû le jour `user.id % 7` (0 = lundi), ou au passage suivant si ce jour a été
+  manqué.
 * La ligne de file porte `period_start` et `period_end` ; la liste des outils est rendue à l'envoi
-  (visibilité du jour), et un résumé sans outil visible est abandonné ; une ligne qui attend encore
-  voit sa période prolongée au lieu d'en ajouter une.
+  (visibilité du jour), et un résumé sans outil visible est abandonné ; une ligne qui attend encore,
+  dont la période touche la nouvelle et qui n'est pas en cours d'envoi, est prolongée au lieu d'en
+  ajouter une.
 * Fréquence dans `notification_preference.frequency`, nullable, `CHECK IN ('daily', 'weekly')`, lue
   `weekly` quand elle manque. Priorité 2 dans la file.
 

@@ -40,8 +40,9 @@ FREQUENCIES = {"daily": "Chaque jour", "weekly": "Chaque semaine"}
 DEFAULT_FREQUENCY = "weekly"
 WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 DIGEST_LIMIT = 20
-# Control and format characters (bidirectional overrides included) a user typed in a name.
-UNSEEN_CATEGORIES = {"Cc", "Cf", "Zl", "Zp"}
+# Characters a user may type in a name that must not show as such in an email.
+UNSEEN_CATEGORIES = {"Cc", "Zl", "Zp"}
+JOINERS = {"\u200c", "\u200d"}
 
 
 class Kind(NamedTuple):
@@ -370,16 +371,13 @@ def _queue_digest(user_id, end):
                 OutgoingEmail.kind == DIGEST,
                 OutgoingEmail.recipient_id == user_id,
                 OutgoingEmail.status == OutgoingStatus.PENDING,
+                OutgoingEmail.period_end == start,
             )
             .with_for_update()
         )
         # Held back (quota, retry) and not being sent: it now covers the next period too, unless a
         # pause stands between them.
-        if (
-            waiting is not None
-            and waiting.period_end == start
-            and waiting.next_attempt_at <= datetime.now(UTC)
-        ):
+        if waiting is not None and waiting.next_attempt_at <= datetime.now(UTC):
             waiting.period_end = end
         else:
             db.session.add(
@@ -560,8 +558,10 @@ def _render(row, recipient):
 
 
 def _plain(text):
-    """The text on one line: unseen characters and runs of spaces become one space"""
-    shown = "".join(" " if unicodedata.category(c) in UNSEEN_CATEGORIES else c for c in text)
+    """The text on one line: control characters and runs of spaces become one space, format
+    characters (bidirectional overrides) are dropped, but not the joiners of emoji and scripts"""
+    kept = "".join(c for c in text if unicodedata.category(c) != "Cf" or c in JOINERS)
+    shown = "".join(" " if unicodedata.category(c) in UNSEEN_CATEGORIES else c for c in kept)
     return " ".join(shown.split())
 
 

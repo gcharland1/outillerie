@@ -47,14 +47,17 @@ def subscribe(mock_app, account_id, frequency="daily", since=-2):
     with mock_app.app_context():
         notifications.set_enabled(account_id, DIGEST, True, frequency=frequency)
         db.session.execute(
-            text("UPDATE notification_preference SET digest_since = :at WHERE kind = :kind"),
-            {"at": moment(since), "kind": DIGEST},
+            text(
+                "UPDATE notification_preference SET digest_since = :at "
+                "WHERE kind = :kind AND user_id = :id"
+            ),
+            {"at": moment(since), "kind": DIGEST, "id": account_id},
         )
         db.session.commit()
 
 
-def tool_added(mock_app, owner_id, name, offset=-1, hour=12):
-    return add_tool(mock_app, owner_id, name, created_at=moment(offset, hour))
+def tool_added(mock_app, owner_id, name, offset=-1, hour=12, **fields):
+    return add_tool(mock_app, owner_id, name, created_at=moment(offset, hour), **fields)
 
 
 def digests(mock_app):
@@ -140,7 +143,7 @@ def test_nothing_before_8_am(mock_app, ids, clock):
     assert len(digests(mock_app)) == 1
 
 
-def test_weekly_digest_waits_for_its_day(mock_app, ids, clock):
+def test_weekly_digest_waits_for_its_day(mock_app, ids, clock, mail_outbox):
     offset = own_day_offset(ids["alice"]) or 7
     subscribe(mock_app, ids["alice"], "weekly", since=offset - 7)
     tool_added(mock_app, ids["bob"], "Scie", offset - 3)
@@ -153,6 +156,9 @@ def test_weekly_digest_waits_for_its_day(mock_app, ids, clock):
     clock(offset)
     queue(mock_app)
     assert [(row[1], row[2]) for row in digests(mock_app)] == [(moment(offset - 7), moment(offset))]
+    run_pass(mock_app)
+    body = mail_outbox[-1].get_content()
+    assert "- Scie — Bob Gagnon" in body and "- Perceuse — Bob Gagnon" in body
 
 
 def test_missed_weekly_day_catches_up(mock_app, ids, clock, mail_outbox):
@@ -421,8 +427,11 @@ def test_pause_while_a_digest_waits_sends_nothing_of_the_pause(mock_app, ids, cl
         notifications.set_enabled(ids["alice"], DIGEST, False)
         notifications.set_enabled(ids["alice"], DIGEST, True)
         db.session.execute(
-            text("UPDATE notification_preference SET digest_since = :at WHERE kind = :kind"),
-            {"at": moment(0, 11), "kind": DIGEST},
+            text(
+                "UPDATE notification_preference SET digest_since = :at "
+                "WHERE kind = :kind AND user_id = :id"
+            ),
+            {"at": moment(0, 11), "kind": DIGEST, "id": ids["alice"]},
         )
         db.session.commit()
     tool_added(mock_app, ids["bob"], "Ponceuse", 0, hour=12)
@@ -459,4 +468,49 @@ def test_bidirectional_override_is_removed(mock_app, ids, clock, mail_outbox):
 
     run_pass(mock_app)
 
-    assert "- Scie etnod — Bob Gagnon" in mail_outbox[-1].get_content()
+    assert "- Scieetnod — Bob Gagnon" in mail_outbox[-1].get_content()
+
+
+def test_digest_being_sent_is_not_extended(mock_app, ids, clock):
+    subscribe(mock_app, ids["alice"])
+    tool_added(mock_app, ids["bob"], "Scie", -1)
+    queue(mock_app)
+    with mock_app.app_context():
+        db.session.execute(
+            text("UPDATE outgoing_email SET next_attempt_at = now() + interval '15 minutes'")
+        )
+        db.session.commit()
+    tool_added(mock_app, ids["bob"], "Perceuse", 0)
+    clock(1)
+
+    queue(mock_app)
+
+    assert [(row[1], row[2]) for row in digests(mock_app)] == [
+        (moment(-2), moment(0)),
+        (moment(0), moment(1)),
+    ]
+
+
+def test_joiners_are_kept(mock_app, ids, clock, mail_outbox):
+    subscribe(mock_app, ids["alice"])
+    tool_added(mock_app, ids["bob"], "Scie \U0001f468\u200d\U0001f527")
+
+    run_pass(mock_app)
+
+    assert "- Scie \U0001f468\u200d\U0001f527 — Bob Gagnon" in mail_outbox[-1].get_content()
+
+
+def test_digest_holds_no_description_address_nor_phone(mock_app, ids, clock, mail_outbox):
+    with mock_app.app_context():
+        db.session.execute(
+            text('UPDATE "user" SET address = :a, phone = :p WHERE id = :id'),
+            {"a": "8 avenue du Parc", "p": "418 555-0123", "id": ids["bob"]},
+        )
+        db.session.commit()
+    subscribe(mock_app, ids["alice"])
+    tool_added(mock_app, ids["bob"], "Scie", description="Lame neuve, très coupante")
+
+    run_pass(mock_app)
+
+    body = mail_outbox[-1].get_content()
+    assert "Lame neuve" not in body and "avenue du Parc" not in body and "555-0123" not in body
