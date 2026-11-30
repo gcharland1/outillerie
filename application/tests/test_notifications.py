@@ -516,12 +516,12 @@ def test_finished_rows_are_purged_after_7_days(mock_app, contacts, as_alice):
 
 def test_unknown_kind_is_left_pending(mock_app, ids):
     with mock_app.app_context():
-        db.session.add(OutgoingEmail(kind="tools_digest", recipient_id=ids["bob"]))
+        db.session.add(OutgoingEmail(kind="future_kind", recipient_id=ids["bob"]))
         db.session.commit()
 
     run_pass(mock_app)
 
-    assert queued(mock_app) == [("tools_digest", ids["bob"], OutgoingStatus.PENDING)]
+    assert queued(mock_app) == [("future_kind", ids["bob"], OutgoingStatus.PENDING)]
 
 
 def test_two_concurrent_passes_send_each_notice_once(mock_app, contacts, as_alice, mail_outbox):

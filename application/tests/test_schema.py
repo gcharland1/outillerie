@@ -41,6 +41,7 @@ EXPECTED_CONSTRAINT_NAMES = {
         "pk_notification_preference",
         "fk_notification_preference_user_id_user",
         "ck_notification_preference_days_before_allowed",
+        "ck_notification_preference_frequency_allowed",
     },
     "outgoing_email": {
         "pk_outgoing_email",

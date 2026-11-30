@@ -47,36 +47,40 @@ s'affiche aussi pour un compte non confirmé.
 « Prêts » : « Nouvelle demande de prêt », « Demande acceptée », « Demande refusée », « Remise
 déclarée », « Retour déclaré », « Pas reçu », « Demande ou prêt annulé », « Rappel d'échéance » suivi
 du choix du délai (« Le jour même », « La veille », « 2 jours avant », « 5 jours avant ») ; et une
-sous-section « Contacts » : « Nouvelle demande de contact », « Demande de contact acceptée ». Chaque
+sous-section « Contacts » : « Nouvelle demande de contact », « Demande de contact acceptée », « Nouveaux outils de
+mes contacts » suivi du choix de la fréquence (« Chaque jour », « Chaque semaine », avec le jour du
+compte). Chaque
 avis a un interrupteur, sans JavaScript, et un bouton bleu « Enregistrer ».
 
 #### Scenario: Section affichée
 - **WHEN** Alice ouvre « Préférences »
-- **THEN** elle voit les sous-sections « Prêts » et « Contacts » avec leurs 10 interrupteurs, le choix du délai et le bouton « Enregistrer »
+- **THEN** elle voit les sous-sections « Prêts » et « Contacts » avec leurs 11 interrupteurs, le choix du délai, celui de la fréquence et le bouton « Enregistrer »
 
 ### Requirement: Préférences désactivées par défaut
 Tout interrupteur jamais enregistré SHALL être désactivé, pour un compte nouveau comme pour un compte
-existant. Sans délai enregistré, « La veille » est présélectionnée.
+existant. Sans délai enregistré, « La veille » est présélectionnée ; sans fréquence enregistrée, « Chaque
+semaine ».
 
 #### Scenario: Compte existant
 - **WHEN** Bob, inscrit avant ce changement, ouvre « Préférences »
-- **THEN** ses 10 interrupteurs sont désactivés et « La veille » est présélectionnée
+- **THEN** ses 11 interrupteurs sont désactivés, « La veille » et « Chaque semaine » présélectionnées
 
 ### Requirement: Enregistrement des préférences
 « Enregistrer » SHALL enregistrer l'état de chaque interrupteur ; un interrupteur absent de l'envoi
-vaut désactivé. Un nom d'avis inconnu et un délai hors liste MUST être ignorés ; le délai enregistré
-reste alors inchangé. Le délai est gardé quand le rappel est désactivé. La page MUST se réafficher
+vaut désactivé. Un nom d'avis inconnu, un délai ou une fréquence hors liste MUST être ignorés ; la valeur
+enregistrée reste alors inchangée. Le délai et la fréquence sont gardés quand leur avis est
+désactivé. La page MUST se réafficher
 avec « Vos préférences ont été enregistrées » et l'état enregistré. Un compte supprimé entre-temps
 n'est pas modifié et est déconnecté.
 
 #### Scenario: Activer deux avis
 - **WHEN** Alice active « Nouvelle demande de prêt » et « Nouvelle demande de contact » et enregistre
 - **THEN** la page affiche « Vos préférences ont été enregistrées »
-- **AND** ces deux interrupteurs sont activés et les 8 autres désactivés
+- **AND** ces deux interrupteurs sont activés et les 9 autres désactivés
 
 #### Scenario: Tout désactiver
 - **WHEN** Alice, avec deux avis activés, les désactive et enregistre
-- **THEN** ses 10 interrupteurs sont désactivés
+- **THEN** ses 11 interrupteurs sont désactivés
 
 #### Scenario: Avis inconnu ignoré
 - **WHEN** une requête d'enregistrement porte un nom d'avis qui n'existe pas
@@ -97,6 +101,18 @@ n'est pas modifié et est déconnecté.
 #### Scenario: Délai gardé
 - **WHEN** Alice, avec « 5 jours avant », désactive le rappel puis le réactive plus tard sans toucher au délai
 - **THEN** « 5 jours avant » est toujours sélectionné
+
+#### Scenario: Fréquence choisie
+- **WHEN** Alice active « Nouveaux outils de mes contacts » avec « Chaque jour » et enregistre
+- **THEN** la page montre le résumé activé et « Chaque jour » sélectionné
+
+#### Scenario: Fréquence hors liste
+- **WHEN** une requête d'enregistrement porte la fréquence « mensuelle »
+- **THEN** la fréquence enregistrée reste inchangée et les interrupteurs sont enregistrés
+
+#### Scenario: Jour affiché
+- **WHEN** Alice ouvre « Préférences »
+- **THEN** l'option « Chaque semaine » nomme son jour, par exemple « Chaque semaine (le jeudi) »
 
 ### Requirement: Courriel non confirmé
 Pour un compte au courriel non confirmé, « Préférences » SHALL afficher « Aucun courriel ne vous est

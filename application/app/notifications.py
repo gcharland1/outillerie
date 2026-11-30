@@ -2,7 +2,8 @@
 
 import signal
 import threading
-from datetime import datetime, timedelta
+import unicodedata
+from datetime import datetime, time, timedelta
 from typing import NamedTuple
 
 import click
@@ -34,6 +35,14 @@ REMINDER_HOUR = 8
 # Kept below KEEP_FINISHED: a reminder's row is its trace until its loan is due (ADR 0034).
 DAYS_BEFORE = {0: "Le jour même", 1: "La veille", 2: "2 jours avant", 5: "5 jours avant"}
 DEFAULT_DAYS_BEFORE = 1
+DIGEST = "tools_digest"
+FREQUENCIES = {"daily": "Chaque jour", "weekly": "Chaque semaine"}
+DEFAULT_FREQUENCY = "weekly"
+WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+DIGEST_LIMIT = 20
+# Characters a user may type in a name that must not show as such in an email.
+UNSEEN_CATEGORIES = {"Cc", "Zl", "Zp"}
+JOINERS = {"\u200c", "\u200d"}
 
 
 class Kind(NamedTuple):
@@ -89,6 +98,13 @@ KINDS = {
             "Demande de contact acceptée",
             "Demande de contact acceptée",
         ),
+        Kind(
+            DIGEST,
+            CONTACTS,
+            "Nouveaux outils de mes contacts",
+            "Nouveaux outils de vos contacts",
+            priority=2,
+        ),
     )
 }
 SECTIONS = (LOANS, CONTACTS)
@@ -109,19 +125,40 @@ def enabled_kinds(user_id):
     )
 
 
-def set_enabled(user_id, kind, enabled, days_before=None):
-    """Records one switch, and the reminder's delay when given; the last write wins when two
-    meet"""
+def set_enabled(user_id, kind, enabled, days_before=None, frequency=None):
+    """Records one switch, and the reminder's delay or the digest's frequency when given; the
+    last write wins when two meet. Switching the digest on starts its period (ADR 0035)"""
     values = {"enabled": enabled}
     if days_before is not None:
         values["days_before"] = days_before
+    if frequency is not None:
+        values["frequency"] = frequency
+    statement = insert(NotificationPreference).values(user_id=user_id, kind=kind, **values)
+    updates = {**values, "updated_at": func.now()}
+    if kind == DIGEST:
+        statement = statement.values(digest_since=func.now() if enabled else None)
+        switched_on = and_(NotificationPreference.enabled.is_(False), statement.excluded.enabled)
+        updates["digest_since"] = case(
+            (switched_on, func.now()), else_=NotificationPreference.digest_since
+        )
     db.session.execute(
-        insert(NotificationPreference)
-        .values(user_id=user_id, kind=kind, **values)
-        .on_conflict_do_update(
-            index_elements=["user_id", "kind"], set_={**values, "updated_at": func.now()}
+        statement.on_conflict_do_update(index_elements=["user_id", "kind"], set_=updates)
+    )
+
+
+def frequency_of(user_id):
+    """The digest's frequency the user chose, or the one offered by default"""
+    frequency = db.session.scalar(
+        select(NotificationPreference.frequency).where(
+            NotificationPreference.user_id == user_id, NotificationPreference.kind == DIGEST
         )
     )
+    return frequency or DEFAULT_FREQUENCY
+
+
+def digest_weekday(user_id):
+    """The day of the week a weekly digest goes out: spread over the week by account"""
+    return WEEKDAYS[user_id % 7]
 
 
 def days_before_of(user_id):
@@ -268,12 +305,95 @@ def unsubscribe_url(user, kind):
     return _site_url(url_for("preferences.unsubscribe_page", token=token))
 
 
+def queue_digests():
+    """Queues the digest of each account due, from REMINDER_HOUR on: its period runs from the
+    last one (or the switch) to midnight today, site time; an empty period only moves on. A
+    weekly digest is due once its day has passed since its last period, so a missed day catches
+    up on the next pass"""
+    now = site_now()
+    if now.hour < REMINDER_HOUR:
+        return
+    today = now.date()
+    end = _site_midnight(today)
+    candidates = db.session.execute(
+        select(
+            NotificationPreference.user_id,
+            NotificationPreference.frequency,
+            NotificationPreference.digest_since,
+        )
+        .join(User, User.id == NotificationPreference.user_id)
+        .where(
+            NotificationPreference.kind == DIGEST,
+            NotificationPreference.enabled,
+            NotificationPreference.digest_since < end,
+            User.deleted_at.is_(None),
+            User.email_confirmed_at.is_not(None),
+        )
+    ).all()
+    db.session.rollback()
+    for user_id, frequency, since in candidates:
+        if (frequency or DEFAULT_FREQUENCY) == "weekly":
+            last_day = today - timedelta(days=(today.weekday() - user_id % 7) % 7)
+            if since >= _site_midnight(last_day):
+                continue
+        _queue_digest(user_id, end)
+
+
+def _site_midnight(day):
+    return datetime.combine(day, time.min, tzinfo=catalog.SITE_TIMEZONE)
+
+
+def _queue_digest(user_id, end):
+    mine = and_(
+        NotificationPreference.user_id == user_id,
+        NotificationPreference.kind == DIGEST,
+        NotificationPreference.enabled,
+    )
+    # Locked, then moved on: a concurrent pass waits, then finds the period already taken.
+    start = db.session.scalar(
+        select(NotificationPreference.digest_since)
+        .where(mine, NotificationPreference.digest_since < end)
+        .with_for_update()
+    )
+    if start is None:
+        db.session.rollback()
+        return
+    db.session.execute(
+        update(NotificationPreference)
+        .where(mine)
+        .values(digest_since=end)
+        .execution_options(synchronize_session=False)
+    )
+    if catalog.tools_added(user_id, start, end):
+        waiting = db.session.scalar(
+            select(OutgoingEmail)
+            .where(
+                OutgoingEmail.kind == DIGEST,
+                OutgoingEmail.recipient_id == user_id,
+                OutgoingEmail.status == OutgoingStatus.PENDING,
+                OutgoingEmail.period_end == start,
+                # Not being sent nor waiting for a retry: its text is not rendered yet.
+                OutgoingEmail.next_attempt_at <= func.now(),
+            )
+            .with_for_update()
+        )
+        if waiting is not None:
+            # Held back by the quota: it now covers the next period too rather than a second email.
+            waiting.period_end = end
+        else:
+            db.session.add(
+                OutgoingEmail(kind=DIGEST, recipient_id=user_id, period_start=start, period_end=end)
+            )
+    db.session.commit()
+
+
 def run_pass(stop=None):
     """Purges old rows, then sends due notices until the batch, the quota or a stop request ends
     the pass; returns how many were sent"""
     stop = stop or threading.Event()
     _purge()
     queue_reminders()
+    queue_digests()
     sent = 0
     for _ in range(BATCH_SIZE):
         if stop.is_set():
@@ -293,8 +413,11 @@ def _send_next():
             OutgoingEmail.status == OutgoingStatus.PENDING,
             OutgoingEmail.next_attempt_at <= func.now(),
             OutgoingEmail.kind.in_(KINDS),
-            # Held back by the quota or retried, a reminder still never goes out at night.
-            or_(OutgoingEmail.kind != REMINDER, literal(site_now().hour >= REMINDER_HOUR)),
+            # Held back by the quota or retried, a reminder or a digest never goes out at night.
+            or_(
+                OutgoingEmail.kind.not_in([REMINDER, DIGEST]),
+                literal(site_now().hour >= REMINDER_HOUR),
+            ),
         )
         .order_by(
             case({kind.name: kind.priority for kind in KINDS.values()}, value=OutgoingEmail.kind),
@@ -356,6 +479,8 @@ def _deliverable(row, recipient):
         return False
     if row.kind not in enabled_kinds(recipient.id):
         return False
+    if row.kind == DIGEST:
+        return bool(catalog.tools_added(recipient.id, row.period_start, row.period_end))
     if row.kind == REMINDER:
         loan = db.session.get(Loan, row.loan_id)
         return loan.status in catalog.HANDED_OVER and loan.end_date >= catalog.site_today()
@@ -415,12 +540,30 @@ def _render(row, recipient):
                 end=catalog.french_date(loan.end_date),
                 due_in=_due_in((loan.end_date - catalog.site_today()).days),
             )
+        if row.kind == DIGEST:
+            tools = catalog.tools_added(recipient.id, row.period_start, row.period_end)
+            context.update(
+                tools=[
+                    (_plain(tool.name), _plain(f"{tool.owner.first_name} {tool.owner.last_name}"))
+                    for tool in tools[:DIGEST_LIMIT]
+                ],
+                others=max(len(tools) - DIGEST_LIMIT, 0),
+                find_tools=_site_url(url_for("tools.find", sort="added-desc")),
+            )
         body = render_template(f"notifications/{kind.name}.txt", **context)
     headers = {
         "List-Unsubscribe": f"<{context['unsubscribe']}>",
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     }
     return recipient.email, kind.subject, body, headers
+
+
+def _plain(text):
+    """The text on one line: control characters and runs of spaces become one space, format
+    characters (bidirectional overrides) are dropped, but not the joiners of emoji and scripts"""
+    kept = "".join(c for c in text if unicodedata.category(c) != "Cf" or c in JOINERS)
+    shown = "".join(" " if unicodedata.category(c) in UNSEEN_CATEGORIES else c for c in kept)
+    return " ".join(shown.split())
 
 
 def _due_in(days):
