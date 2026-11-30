@@ -293,6 +293,8 @@ def _send_next():
             OutgoingEmail.status == OutgoingStatus.PENDING,
             OutgoingEmail.next_attempt_at <= func.now(),
             OutgoingEmail.kind.in_(KINDS),
+            # Held back by the quota or retried, a reminder still never goes out at night.
+            or_(OutgoingEmail.kind != REMINDER, literal(site_now().hour >= REMINDER_HOUR)),
         )
         .order_by(
             case({kind.name: kind.priority for kind in KINDS.values()}, value=OutgoingEmail.kind),

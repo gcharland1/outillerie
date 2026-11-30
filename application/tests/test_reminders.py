@@ -6,7 +6,14 @@ from sqlalchemy import select, text
 
 from app import catalog, notifications
 from app.extensions import db
-from models import EmailQuota, LoanStatus, OutgoingEmail, OutgoingStatus, User
+from models import (
+    EmailQuota,
+    LoanStatus,
+    NotificationPreference,
+    OutgoingEmail,
+    OutgoingStatus,
+    User,
+)
 from tests.conftest import add_loan, add_tool, login
 from tests.factories import make_contact_relation, user_id
 
@@ -88,7 +95,7 @@ def test_reminder_goes_out_the_day_before(mock_app, ids, clock, mail_outbox):
     body = email.get_content()
     assert email["To"] == "alice@example.com"
     assert email["Subject"] == "Rappel : un outil à rendre"
-    assert "« Perceuse »" in body and "Prénom Nom" not in body
+    assert "« Perceuse »" in body and "Bob Gagnon" in body
     assert catalog.french_date(days(1)) in body and "demain" in body
     assert "https://outillerie.example.com/loans" in body
     assert email["List-Unsubscribe"].startswith("<https://outillerie.example.com/desabonnement/")
@@ -342,7 +349,9 @@ def test_reminder_holds_no_address_nor_phone(mock_app, ids, clock, mail_outbox):
     assert "avenue du Parc" not in body and "555-0123" not in body
 
 
-def test_action_notice_goes_before_an_older_reminder(mock_app, ids, clock, mail_outbox):
+def test_action_notice_goes_before_an_older_reminder(
+    mock_app, ids, clock, mail_outbox, monkeypatch
+):
     remind(mock_app, ids["alice"], 1)
     drill_loan(mock_app, ids, -3, 1)
     queue(mock_app)
@@ -359,14 +368,13 @@ def test_action_notice_goes_before_an_older_reminder(mock_app, ids, clock, mail_
         db.session.add(EmailQuota(site_day=catalog.site_today(), attempts=279))
         db.session.commit()
     real_deliverable = notifications._deliverable
-    notifications._deliverable = lambda row, recipient: (
-        True if row.kind == "contact_requested" else real_deliverable(row, recipient)
+    monkeypatch.setattr(
+        notifications,
+        "_deliverable",
+        lambda row, recipient: row.kind == "contact_requested" or real_deliverable(row, recipient),
     )
-    try:
-        with mock_app.app_context():
-            notifications._send_next()
-    finally:
-        notifications._deliverable = real_deliverable
+    with mock_app.app_context():
+        notifications._send_next()
 
     assert mail_outbox[-1]["Subject"] == "Nouvelle demande de contact"
     assert reminders(mock_app)[0][1] == OutgoingStatus.PENDING
@@ -434,3 +442,46 @@ def test_delay_is_kept_when_the_reminder_is_switched_off(mock_app, ids):
     with mock_app.app_context():
         assert REMINDER not in notifications.enabled_kinds(ids["alice"])
         assert notifications.days_before_of(ids["alice"]) == 5
+
+
+def test_reminder_held_by_the_quota_waits_for_8_am(mock_app, ids, clock, mail_outbox):
+    remind(mock_app, ids["alice"], 1)
+    loan = drill_loan(mock_app, ids, -3, 1)
+    queue(mock_app)
+    clock(1, 3)
+
+    run_pass(mock_app)
+    assert reminders(mock_app) == [(loan, OutgoingStatus.PENDING)]
+    assert mail_outbox == []
+
+    clock(1, 8)
+    run_pass(mock_app)
+    assert reminders(mock_app) == [(loan, OutgoingStatus.SENT)]
+
+
+def test_deleted_borrower_gets_nothing(mock_app, ids, clock):
+    remind(mock_app, ids["alice"], 1)
+    drill_loan(mock_app, ids, -3, 1)
+    with mock_app.app_context():
+        db.session.get(User, ids["alice"]).deleted_at = db.func.now()
+        db.session.commit()
+
+    queue(mock_app)
+
+    assert reminders(mock_app) == []
+
+
+def test_longest_delay_stays_shorter_than_the_rows_are_kept():
+    assert max(notifications.DAYS_BEFORE) < notifications.KEEP_FINISHED.days
+
+
+def test_delays_match_the_database_check():
+    check = next(
+        constraint
+        for constraint in NotificationPreference.__table__.constraints
+        if str(constraint.name).endswith("days_before_allowed")
+    )
+
+    assert str(check.sqltext) == (
+        f"days_before IN ({', '.join(str(d) for d in notifications.DAYS_BEFORE)})"
+    )
