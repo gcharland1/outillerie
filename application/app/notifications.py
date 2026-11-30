@@ -3,7 +3,7 @@
 import signal
 import threading
 import unicodedata
-from datetime import UTC, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from typing import NamedTuple
 
 import click
@@ -372,12 +372,13 @@ def _queue_digest(user_id, end):
                 OutgoingEmail.recipient_id == user_id,
                 OutgoingEmail.status == OutgoingStatus.PENDING,
                 OutgoingEmail.period_end == start,
+                # Not being sent nor waiting for a retry: its text is not rendered yet.
+                OutgoingEmail.next_attempt_at <= func.now(),
             )
             .with_for_update()
         )
-        # Held back (quota, retry) and not being sent: it now covers the next period too, unless a
-        # pause stands between them.
-        if waiting is not None and waiting.next_attempt_at <= datetime.now(UTC):
+        if waiting is not None:
+            # Held back by the quota: it now covers the next period too rather than a second email.
             waiting.period_end = end
         else:
             db.session.add(

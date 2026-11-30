@@ -20,7 +20,7 @@ Onzième type `tools_digest`, section « Contacts », libellé « Nouveaux outil
 « Nouveaux outils de vos contacts », `priority=2`. Colonne `notification_preference.frequency
 varchar(10) NULL`, `CHECK (frequency IN ('daily', 'weekly'))`, lue `weekly` quand elle manque.
 `set_enabled(..., frequency=None)` ne l'écrit que si elle est fournie. Jour de la semaine :
-`user.id % 7`, 0 = lundi (`date.weekday()`), affiché dans l'option « Chaque semaine (le jeudi) ».
+`user.id % 7`, 0 = lundi (`date.weekday()`), affiché dans l'option « Chaque semaine (le lundi) ».
 
 ### Fenêtre (11, 12, 18 ; ADR 0035)
 `notification_preference.digest_since timestamptz NULL` : début de la prochaine période. `set_enabled`
@@ -32,19 +32,20 @@ Ni `updated_at` (réécrit à chaque enregistrement) ni la file (purgée après 
 `queue_digests()` est appelé par `run_pass` après `queue_reminders`, à partir de 8 h du site. Pour
 chaque préférence `tools_digest` active, compte confirmé et non supprimé, due (quotidienne, ou
 hebdomadaire dont le jour `user.id % 7` est passé depuis `digest_since`, ce qui rattrape un jour
-manqué) et dont `digest_since` précède la fin de période
-(minuit du site, aujourd'hui) : dans une transaction, `UPDATE … SET digest_since = fin WHERE
-digest_since < fin` (un second passage ne trouve plus rien), puis, s'il y a au moins un outil dans
-[`digest_since`, fin) : si une ligne `tools_digest` attend pour ce compte avec `period_end` égal au
-début de la nouvelle période (pas de pause entre elles) et qu'elle n'est pas en cours d'envoi
-(`next_attempt_at` passé), son `period_end` passe à la fin ; sinon une ligne est inscrite avec `period_start` et `period_end`. Une période vide avance
-quand même `digest_since`.
+manqué) et dont `digest_since` précède la fin de période (minuit du site, aujourd'hui) : dans une transaction, `SELECT digest_since … WHERE digest_since <
+fin FOR UPDATE` (un second passage attend, puis ne trouve plus rien), `UPDATE … SET digest_since =
+fin`, puis, s'il y a au moins un outil dans [`digest_since`, fin) : une ligne `tools_digest` qui
+attend pour ce compte, dont `period_end` égale le début de la nouvelle période (pas de pause entre
+elles) et dont `next_attempt_at` est passé (ni en cours d'envoi ni en attente de réessai), voit son
+`period_end` passer à la fin ; sinon une ligne est inscrite avec `period_start` et `period_end`.
+Une période vide avance quand même `digest_since`.
 
 ### Rendu et abandon (7, 8, 9, 10, 16, 17)
 Outils : `catalog._visible(destinataire)` et `Tool.created_at` dans [`period_start`, `period_end`), du
-plus récent au plus ancien ; au plus 20 lignes « nom — prénom nom », puis « et N autres ». Noms dont les
-espaces et caractères de contrôle ramenés à un espace et caractères de
-format retirés (inversion bidirectionnelle), sauf les liants des emojis et des écritures. `_deliverable` abandonne la ligne si la
+plus récent au plus ancien ; au plus 20 lignes « nom — prénom nom », puis « et N autres ». Dans les
+noms, les espaces et caractères de contrôle sont ramenés à un espace et les caractères de format
+retirés (inversion bidirectionnelle, caractères « tag » : un drapeau de région devient un drapeau
+noir), sauf les liants U+200C et U+200D des emojis et des écritures. `_deliverable` abandonne la ligne si la
 liste est vide. Lien vers `tools.find` avec `sort=added-desc`. `_send_next` étend sa garde de nuit au
 résumé.
 

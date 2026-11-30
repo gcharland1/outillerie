@@ -26,8 +26,8 @@ Option retenue : « trace sur la préférence », parce qu'une colonne suffit, q
 besoin de ligne et que la purge de la file reste la même pour tous les types.
 
 * `digest_since` est posé à l'activation (passage de désactivé à activé) et avancé à la fin de chaque
-  période due, même vide, par un `UPDATE … WHERE digest_since < fin` qui rend deux passages
-  idempotents ; changer de fréquence ne perd ni ne double rien.
+  période due, même vide, après une lecture `FOR UPDATE … WHERE digest_since < fin` qui rend deux
+  passages idempotents ; changer de fréquence ne perd ni ne double rien.
 * La période se termine à minuit, heure du site, le jour dû ; le résumé part à partir de 8 h ;
   l'hebdomadaire est dû le jour `user.id % 7` (0 = lundi), ou au passage suivant si ce jour a été
   manqué.
