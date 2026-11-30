@@ -18,7 +18,13 @@ class NotificationPreference(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), primary_key=True)
     kind = db.Column(db.String(40), primary_key=True)
     enabled = db.Column(db.Boolean, nullable=False)
+    # The reminder's delay in days; NULL for every other kind (ADR 0034).
+    days_before = db.Column(db.SmallInteger, nullable=True)
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    __table_args__ = (
+        db.CheckConstraint("days_before IN (0, 1, 2, 5)", name="days_before_allowed"),
+    )
 
 
 class OutgoingEmail(db.Model):
@@ -61,6 +67,13 @@ class OutgoingEmail(db.Model):
         ),
         db.Index("ix_outgoing_email_finished", "status", "finished_at"),
         db.Index("ix_outgoing_email_repeat", "kind", "actor_id", "recipient_id", "created_at"),
+        # At most one reminder per loan, even between two concurrent passes (ADR 0034).
+        db.Index(
+            "uq_outgoing_email_loan_reminder",
+            "loan_id",
+            unique=True,
+            postgresql_where=text("kind = 'loan_reminder'"),
+        ),
     )
 
 

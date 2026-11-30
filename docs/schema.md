@@ -43,6 +43,7 @@ erDiagram
     INTEGER user_id PK,FK
     VARCHAR(40) kind PK
     BOOLEAN enabled
+    SMALLINT days_before "nullable"
     DATETIME updated_at
   }
 

@@ -1,0 +1,57 @@
+## MODIFIED Requirements
+
+### Requirement: Section « Notifications par courriel »
+« Préférences » SHALL afficher une section « Notifications par courriel » avec une sous-section
+« Prêts » : « Nouvelle demande de prêt », « Demande acceptée », « Demande refusée », « Remise
+déclarée », « Retour déclaré », « Pas reçu », « Demande ou prêt annulé », « Rappel d'échéance » suivi
+du choix du délai (« Le jour même », « La veille », « 2 jours avant », « 5 jours avant ») ; et une
+sous-section « Contacts » : « Nouvelle demande de contact », « Demande de contact acceptée ». Chaque
+avis a un interrupteur, sans JavaScript, et un bouton bleu « Enregistrer ».
+
+#### Scenario: Section affichée
+- **WHEN** Alice ouvre « Préférences »
+- **THEN** elle voit les sous-sections « Prêts » et « Contacts » avec leurs 10 interrupteurs, le choix du délai et le bouton « Enregistrer »
+
+### Requirement: Préférences désactivées par défaut
+Tout interrupteur jamais enregistré SHALL être désactivé, pour un compte nouveau comme pour un compte
+existant. Sans délai enregistré, « La veille » est présélectionnée.
+
+#### Scenario: Compte existant
+- **WHEN** Bob, inscrit avant ce changement, ouvre « Préférences »
+- **THEN** ses 10 interrupteurs sont désactivés et « La veille » est présélectionnée
+
+### Requirement: Enregistrement des préférences
+« Enregistrer » SHALL enregistrer l'état de chaque interrupteur ; un interrupteur absent de l'envoi
+vaut désactivé. Un nom d'avis inconnu et un délai hors liste MUST être ignorés ; le délai enregistré
+reste alors inchangé. Le délai est gardé quand le rappel est désactivé. La page MUST se réafficher
+avec « Vos préférences ont été enregistrées » et l'état enregistré. Un compte supprimé entre-temps
+n'est pas modifié et est déconnecté.
+
+#### Scenario: Activer deux avis
+- **WHEN** Alice active « Nouvelle demande de prêt » et « Nouvelle demande de contact » et enregistre
+- **THEN** la page affiche « Vos préférences ont été enregistrées »
+- **AND** ces deux interrupteurs sont activés et les 8 autres désactivés
+
+#### Scenario: Tout désactiver
+- **WHEN** Alice, avec deux avis activés, les désactive et enregistre
+- **THEN** ses 10 interrupteurs sont désactivés
+
+#### Scenario: Avis inconnu ignoré
+- **WHEN** une requête d'enregistrement porte un nom d'avis qui n'existe pas
+- **THEN** il est ignoré et les autres interrupteurs sont enregistrés
+
+#### Scenario: Deux onglets
+- **WHEN** Alice enregistre dans un onglet, puis dans un second ouvert avant
+- **THEN** l'état du second enregistrement est celui retenu, sans erreur
+
+#### Scenario: Délai choisi
+- **WHEN** Alice active « Rappel d'échéance » avec « 2 jours avant » et enregistre
+- **THEN** la page montre le rappel activé et « 2 jours avant » sélectionné
+
+#### Scenario: Délai hors liste
+- **WHEN** une requête d'enregistrement porte le délai 3
+- **THEN** le délai enregistré reste inchangé et les interrupteurs sont enregistrés
+
+#### Scenario: Délai gardé
+- **WHEN** Alice, avec « 5 jours avant », désactive le rappel puis le réactive plus tard sans toucher au délai
+- **THEN** « 5 jours avant » est toujours sélectionné

@@ -427,3 +427,7 @@ form:has(#photo-replace:checked):has(#photo-remove:checked) [type="submit"] {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
 }
+
+.switch-option {
+    margin-top: calc(var(--gap) / 2);
+}

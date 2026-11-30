@@ -1,0 +1,7 @@
+Bonjour {{ recipient.first_name }},
+
+Vous devez rendre « {{ tool.name }} » à {{ other.first_name }} {{ other.last_name }} le {{ end }}, soit {{ due_in }}.
+
+Voir le prêt dans « Mes prêts » :
+{{ my_loans }}
+{% include "notifications/_footer.txt" %}

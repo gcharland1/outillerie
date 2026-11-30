@@ -2,14 +2,14 @@
 
 import signal
 import threading
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import NamedTuple
 
 import click
 from flask import current_app, render_template, url_for
 from flask.cli import AppGroup
 from itsdangerous import BadSignature, URLSafeSerializer
-from sqlalchemy import delete, exists, func, select, update
+from sqlalchemy import Date, and_, case, delete, exists, func, literal, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 
 from app import catalog, mail
@@ -28,6 +28,12 @@ KEEP_FINISHED = timedelta(days=7)
 BATCH_SIZE = 50
 LOOP_SECONDS = 60
 UNSUBSCRIBE_SALT = "desabonnement-courriel"
+REMINDER = "loan_reminder"
+# The reminder never goes out before this hour, site time (ADR 0034).
+REMINDER_HOUR = 8
+# Kept below KEEP_FINISHED: a reminder's row is its trace until its loan is due (ADR 0034).
+DAYS_BEFORE = {0: "Le jour même", 1: "La veille", 2: "2 jours avant", 5: "5 jours avant"}
+DEFAULT_DAYS_BEFORE = 1
 
 
 class Kind(NamedTuple):
@@ -37,6 +43,8 @@ class Kind(NamedTuple):
     subject: str
     # The loan status that keeps a call to act current; None for an informative notice.
     awaited_status: LoanStatus | None = None
+    # Lower goes first: notices caused by an action, then reminders, then digests.
+    priority: int = 0
 
 
 LOANS, CONTACTS = "Prêts", "Contacts"
@@ -68,6 +76,7 @@ KINDS = {
         ),
         Kind("loan_not_received", LOANS, "Pas reçu", "Outil pas reçu"),
         Kind("loan_canceled", LOANS, "Demande ou prêt annulé", "Demande ou prêt annulé"),
+        Kind(REMINDER, LOANS, "Rappel d'échéance", "Rappel : un outil à rendre", priority=1),
         Kind(
             "contact_requested",
             CONTACTS,
@@ -100,15 +109,77 @@ def enabled_kinds(user_id):
     )
 
 
-def set_enabled(user_id, kind, enabled):
-    """Records one switch; the last write wins when two meet"""
+def set_enabled(user_id, kind, enabled, days_before=None):
+    """Records one switch, and the reminder's delay when given; the last write wins when two
+    meet"""
+    values = {"enabled": enabled}
+    if days_before is not None:
+        values["days_before"] = days_before
     db.session.execute(
         insert(NotificationPreference)
-        .values(user_id=user_id, kind=kind, enabled=enabled)
+        .values(user_id=user_id, kind=kind, **values)
         .on_conflict_do_update(
-            index_elements=["user_id", "kind"], set_={"enabled": enabled, "updated_at": func.now()}
+            index_elements=["user_id", "kind"], set_={**values, "updated_at": func.now()}
         )
     )
+
+
+def days_before_of(user_id):
+    """The reminder's delay the user chose, or the one offered by default"""
+    days = db.session.scalar(
+        select(NotificationPreference.days_before).where(
+            NotificationPreference.user_id == user_id, NotificationPreference.kind == REMINDER
+        )
+    )
+    return DEFAULT_DAYS_BEFORE if days is None else days
+
+
+def site_now():
+    return datetime.now(catalog.SITE_TIMEZONE)
+
+
+def queue_reminders():
+    """Queues the due-date reminder of each handed-over loan whose due date falls within its
+    borrower's delay, from REMINDER_HOUR on, never on the handover day; at most one per loan"""
+    now = site_now()
+    if now.hour < REMINDER_HOUR:
+        return
+    today = now.date()
+    reminded = (
+        select(literal(REMINDER), Loan.borrower_id, Loan.id, Loan.tool_id)
+        .join(User, User.id == Loan.borrower_id)
+        .join(
+            NotificationPreference,
+            and_(
+                NotificationPreference.user_id == Loan.borrower_id,
+                NotificationPreference.kind == REMINDER,
+                NotificationPreference.enabled,
+            ),
+        )
+        .where(
+            Loan.status.in_(catalog.HANDED_OVER),
+            Loan.end_date >= today,
+            Loan.end_date
+            <= literal(today, Date)
+            + func.coalesce(NotificationPreference.days_before, DEFAULT_DAYS_BEFORE),
+            # A loan's first day, or the day its receipt was confirmed, is the handover day.
+            Loan.start_date < today,
+            or_(
+                Loan.lent_at.is_(None),
+                func.date(func.timezone(catalog.SITE_TIMEZONE.key, Loan.lent_at)) != today,
+            ),
+            User.deleted_at.is_(None),
+            User.email_confirmed_at.is_not(None),
+        )
+    )
+    db.session.execute(
+        insert(OutgoingEmail)
+        .from_select(["kind", "recipient_id", "loan_id", "tool_id"], reminded)
+        .on_conflict_do_nothing(
+            index_elements=["loan_id"], index_where=text(f"kind = '{REMINDER}'")
+        )
+    )
+    db.session.commit()
 
 
 def enqueue(kind, recipient_id, actor_id, loan=None, contact_request_id=None):
@@ -202,6 +273,7 @@ def run_pass(stop=None):
     the pass; returns how many were sent"""
     stop = stop or threading.Event()
     _purge()
+    queue_reminders()
     sent = 0
     for _ in range(BATCH_SIZE):
         if stop.is_set():
@@ -221,8 +293,14 @@ def _send_next():
             OutgoingEmail.status == OutgoingStatus.PENDING,
             OutgoingEmail.next_attempt_at <= func.now(),
             OutgoingEmail.kind.in_(KINDS),
+            # Held back by the quota or retried, a reminder still never goes out at night.
+            or_(OutgoingEmail.kind != REMINDER, literal(site_now().hour >= REMINDER_HOUR)),
         )
-        .order_by(OutgoingEmail.next_attempt_at, OutgoingEmail.id)
+        .order_by(
+            case({kind.name: kind.priority for kind in KINDS.values()}, value=OutgoingEmail.kind),
+            OutgoingEmail.next_attempt_at,
+            OutgoingEmail.id,
+        )
         .limit(1)
         .with_for_update(skip_locked=True)
     )
@@ -278,6 +356,9 @@ def _deliverable(row, recipient):
         return False
     if row.kind not in enabled_kinds(recipient.id):
         return False
+    if row.kind == REMINDER:
+        loan = db.session.get(Loan, row.loan_id)
+        return loan.status in catalog.HANDED_OVER and loan.end_date >= catalog.site_today()
     awaited = KINDS[row.kind].awaited_status
     if awaited == LoanStatus.REQUESTED:
         return db.session.scalar(
@@ -332,6 +413,7 @@ def _render(row, recipient):
                 other=loan.borrower if loan.lender.id == recipient.id else loan.lender,
                 start=catalog.french_date(loan.start_date),
                 end=catalog.french_date(loan.end_date),
+                due_in=_due_in((loan.end_date - catalog.site_today()).days),
             )
         body = render_template(f"notifications/{kind.name}.txt", **context)
     headers = {
@@ -339,6 +421,14 @@ def _render(row, recipient):
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     }
     return recipient.email, kind.subject, body, headers
+
+
+def _due_in(days):
+    if days == 0:
+        return "aujourd'hui"
+    if days == 1:
+        return "demain"
+    return f"dans {days} jours"
 
 
 def _base_url():
