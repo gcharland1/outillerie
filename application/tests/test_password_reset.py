@@ -1,22 +1,25 @@
 import logging
 import re
 import threading
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import select, text
 from werkzeug.security import check_password_hash
 
-from app import password_reset, passwords
+from app import catalog, password_reset, passwords
 from app.extensions import db
-from models import OutgoingEmail, User
+from models import Loan, OutgoingEmail, User
 from tests.conftest import (
     MINUTE,
     NEW_PASSWORD,
     USER_PASSWORD,
+    add_tool,
     login,
     token_in,
     user_id_in,
 )
+from tests.factories import make_contact_relation
 from tests.test_logout_all import is_recognized, session_version
 from tests.test_remember import login_remembered, remember_cookie
 from tests.test_session import page_text
@@ -294,7 +297,17 @@ def test_reset_changes_the_password_and_leads_to_login(mock_app, client, user, m
     assert "http" not in mail_outbox[-1].get_content()
 
 
-def test_reset_logs_out_every_device(mock_app, client, user, mail_outbox, clock):
+def test_reset_logs_out_open_sessions(mock_app, client, user, mail_outbox):
+    phone = login(mock_app.test_client(), user)
+    request_link(client, user)
+
+    reset(client, link_token(mail_outbox))
+
+    assert not is_recognized(phone)
+    assert session_version(mock_app, user) == 1
+
+
+def test_reset_revokes_remember_cookies(mock_app, client, user, mail_outbox, clock):
     phone = mock_app.test_client()
     login_remembered(phone, user)
     request_link(client, user)
@@ -303,7 +316,6 @@ def test_reset_logs_out_every_device(mock_app, client, user, mail_outbox, clock)
     clock.advance(31 * MINUTE)
 
     assert not is_recognized(phone)
-    assert session_version(mock_app, user) == 1
 
 
 def test_link_works_once(mock_app, client, user, mail_outbox):
@@ -362,15 +374,22 @@ def test_deleted_account_link_is_invalid(mock_app, client, user, mail_outbox):
     assert INVALID in page_text(reset(client, token))
 
 
-def test_reset_confirms_an_unconfirmed_account(mock_app, client, unconfirmed, mail_outbox):
+def test_reset_confirms_an_unconfirmed_account(mock_app, client, unconfirmed, bob, mail_outbox):
+    denis, owner = user_id_in(mock_app, unconfirmed), user_id_in(mock_app, bob)
+    with mock_app.app_context():
+        make_contact_relation(denis, owner)
+    drill = add_tool(mock_app, owner)
     request_link(client, unconfirmed)
 
     reset(client, link_token(mail_outbox))
 
-    with mock_app.app_context():
-        account = db.session.get(User, user_id_in(mock_app, unconfirmed))
-        assert account.email_confirmed
     assert mail_outbox[-1]["Subject"] == "Votre mot de passe a changé"
+    client.post("/login", data={"email": unconfirmed, "password": NEW_PASSWORD})
+    first_day = catalog.site_today() + timedelta(days=1)
+    form = {"start": first_day.isoformat(), "end": first_day.isoformat(), "message": ""}
+    client.post(f"/loans/new/{drill}", data=form)
+    with mock_app.app_context():
+        assert db.session.scalar(select(Loan.id).where(Loan.borrower_id == denis)) is not None
 
 
 def test_reset_over_https_passes_the_csrf_check(mock_app, csrf_client, user):
@@ -403,7 +422,7 @@ def test_reset_requires_the_csrf_token(mock_app, csrf_client, user):
 # Logs
 
 
-def test_link_token_is_masked_in_request_lines(caplog):
+def test_link_token_is_masked_in_request_lines(mock_app, caplog):
     with caplog.at_level(logging.INFO):
         logging.getLogger("werkzeug").info(
             '"GET /reinitialiser-mot-de-passe/abc.def HTTP/1.1" 200 -'
@@ -560,6 +579,7 @@ def test_account_deleted_during_the_change_is_not_changed(mock_app, client, user
 
     assert response.headers["Location"].startswith("/login")
     assert can_log_in(mock_app, user, USER_PASSWORD)
+    assert not is_recognized(client)
 
 
 def test_failed_notice_still_changes_the_password(mock_app, client, user, monkeypatch):
