@@ -265,7 +265,7 @@ def test_structured_address_follows_canada_post(mock_app, ids, as_alice):
 
     text = page_text(as_alice.get("/profile"))
 
-    assert "<p>3-12 rue des Érables<br>Québec QC  G1A 1A1</p>" in text
+    assert '<p class="address-lines">3-12 rue des Érables<br>Québec QC  G1A 1A1</p>' in text
     assert EDIT_ADDRESS in text and REMOVE_ADDRESS in text
     assert UNVERIFIED not in text
 
@@ -280,7 +280,7 @@ def test_structured_address_without_unit(mock_app, ids, as_alice):
 
     text = page_text(as_alice.get("/profile"))
 
-    assert "<p>8 avenue du Parc<br>Lévis QC  G6V 2B3</p>" in text
+    assert '<p class="address-lines">8 avenue du Parc<br>Lévis QC  G6V 2B3</p>' in text
 
 
 def test_text_address_is_shown_with_a_warning(mock_app, ids, as_alice):

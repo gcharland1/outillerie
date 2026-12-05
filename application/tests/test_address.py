@@ -205,8 +205,9 @@ def test_too_long_field_is_refused(mock_app, ids, as_alice, nominatim, field, le
     assert nominatim.requests == []
 
 
-def test_malformed_postal_code_is_refused(as_alice, nominatim):
-    text = page_text(send(as_alice, postal_code="12345"))
+@pytest.mark.parametrize("postal_code", ["12345", "G\u0661A 1A1"])
+def test_malformed_postal_code_is_refused(as_alice, nominatim, postal_code):
+    text = page_text(send(as_alice, postal_code=postal_code))
 
     assert "Le code postal doit avoir la forme A1A 1A1." in text
     assert nominatim.requests == []
@@ -293,7 +294,7 @@ def test_structured_address_replaces_the_text_one(mock_app, ids, as_alice, nomin
     text = page_text(response)
     assert account(mock_app, ids["alice"])["address"] is None
     assert f'<div class="flash flash-success">{SAVED}</div>' in text
-    assert "<p>12 rue des Érables<br>Québec QC  G1A 1A1</p>" in text
+    assert '<p class="address-lines">12 rue des Érables<br>Québec QC  G1A 1A1</p>' in text
     assert "n'est pas vérifiée" not in text
 
 

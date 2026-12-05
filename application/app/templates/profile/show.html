@@ -34,7 +34,7 @@
         <h3>Mon adresse</h3>
     </header>
     {% if address_lines %}
-    <p>{{ address_lines[0] }}<br>{{ address_lines[1] }}</p>
+    <p class="address-lines">{{ address_lines[0] }}<br>{{ address_lines[1] }}</p>
     {% elif current_user.address %}
     <p>{{ current_user.address }}</p>
     <p>Votre adresse n'est pas vérifiée. Modifiez-la pour profiter des fonctions de proximité.</p>

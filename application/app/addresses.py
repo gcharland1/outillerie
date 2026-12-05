@@ -25,7 +25,7 @@ LABELS = {
     "municipality": "La municipalité",
 }
 MAX_LENGTHS = {field: getattr(User, field).type.length for field in LABELS}
-POSTAL_CODE = re.compile(r"([A-Za-z]\d[A-Za-z]) ?(\d[A-Za-z]\d)")
+POSTAL_CODE = re.compile(r"([A-Za-z][0-9][A-Za-z]) ?([0-9][A-Za-z][0-9])")
 POSTAL_CODE_INVALID = "Le code postal doit avoir la forme A1A 1A1."
 PROVINCE_INVALID = "Choisissez une province ou un territoire de la liste."
 DEFAULT_PROVINCE = "QC"

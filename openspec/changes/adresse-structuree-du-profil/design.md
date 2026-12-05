@@ -42,7 +42,7 @@ l'effacement de l'ADR 0023.
   `street=<civique> <rue>`, `city`, `state` (nom de la province), `countrycodes=ca`, `format=jsonv2`,
   `addressdetails=1`, `limit=5` ; en-tête `User-Agent: L'Outillerie (<SITE_URL>)`. Premier résultat dont
   `address.house_number` existe ; coordonnées arrondies à 3 décimales (`Decimal.quantize`,
-  `ROUND_HALF_UP`).
+  `ROUND_HALF_UP`) ; une coordonnée hors de ±90 ou ±180, ou `NaN`, donne `UNAVAILABLE`.
 - Délai `GEOCODING_TIMEOUT_SECONDS = 5`, par opération du socket. `OSError` (dont `URLError`,
   `HTTPError`, `TimeoutError`), `http.client.HTTPException` (réponse tronquée ou mal formée) et les
   erreurs de lecture (`ValueError`, `TypeError`, `KeyError`, `AttributeError`, `ArithmeticError`)
@@ -93,6 +93,8 @@ deux comptes avec `populate_existing` et, si les deux ont des coordonnées, ins�
 commit. Aucun appel à Nominatim.
 
 ### Profil et suppression (3, 11 ; ADR 0022, 0023)
+Les deux lignes de l'adresse sont dans un `<p class="address-lines">` en `white-space: pre-wrap`, pour
+garder les deux espaces avant le code postal.
 Le formulaire du profil ne lit plus que `phone` ; `ADDRESS_MAX_LENGTH` et ses messages disparaissent.
 `_render_show` passe les deux lignes formatées, l'adresse héritée et le drapeau du bouton de retrait.
 « Modifier mon adresse » est `button primary` dans son propre groupe d'actions, « Retirer mon adresse »

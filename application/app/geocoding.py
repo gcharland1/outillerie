@@ -92,7 +92,7 @@ def _search(request):
             results = json.load(response)
         for result in results:
             if result.get("address", {}).get("house_number"):
-                return Location(_rounded(result["lat"]), _rounded(result["lon"]))
+                return Location(_rounded(result["lat"], 90), _rounded(result["lon"], 180))
     # An urllib error's message holds the URL, so the address: only its type is logged.
     except (
         OSError,
@@ -108,8 +108,12 @@ def _search(request):
     return NOT_FOUND
 
 
-def _rounded(coordinate):
-    return Decimal(str(coordinate)).quantize(COORDINATE_STEP, rounding=ROUND_HALF_UP)
+def _rounded(coordinate, limit):
+    rounded = Decimal(str(coordinate)).quantize(COORDINATE_STEP, rounding=ROUND_HALF_UP)
+    # Comparing NaN raises InvalidOperation, an ArithmeticError the caller catches too.
+    if not -limit <= rounded <= limit:
+        raise ValueError("coordinate out of range")
+    return rounded
 
 
 def distance_meters(first, second):

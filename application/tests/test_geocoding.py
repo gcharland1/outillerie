@@ -69,7 +69,15 @@ def test_failure_is_unavailable(mock_app, nominatim, error):
 
 
 @pytest.mark.parametrize(
-    "body", [b"<html>erreur</html>", b'{"error": "x"}', b'[{"address": {"house_number": "12"}}]']
+    "body",
+    [
+        b"<html>erreur</html>",
+        b'{"error": "x"}',
+        b'[{"address": {"house_number": "12"}}]',
+        b'[{"lat": "NaN", "lon": "-71.2", "address": {"house_number": "12"}}]',
+        b'[{"lat": "146.8", "lon": "-71.2", "address": {"house_number": "12"}}]',
+        b'[{"lat": "46.8", "lon": "-271.2", "address": {"house_number": "12"}}]',
+    ],
 )
 def test_unreadable_answer_is_unavailable(mock_app, nominatim, monkeypatch, body):
     monkeypatch.setattr(geocoding, "urlopen", lambda request, timeout: BytesIO(body))
