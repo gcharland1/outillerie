@@ -121,6 +121,8 @@ def save_address():
     if errors:
         for error in errors:
             flash(error)
+        if values["province"] not in geocoding.PROVINCES:
+            values["province"] = addresses.DEFAULT_PROVINCE
         return _render_address(values)
     values["postal_code"] = addresses.normalized_postal_code(values["postal_code"])
     if addresses.same_place(current_user, values):
@@ -134,13 +136,14 @@ def save_address():
             return _render_address(values)
     me = current_user.id
     # Exclusive on the contacts too: two contacts saving at once each read the other's new
-    # position; sorted by id like lock_live_accounts, which takes the same rows.
+    # position; sorted by id like lock_live_accounts, which takes the same rows. NO KEY UPDATE
+    # lets a contact's deletion still insert the emails that refer to these accounts.
     accounts = db.session.scalars(
         select(User)
         .where(or_(User.id == me, User.id.in_(addresses.contacts_of(me))))
         .where(User.deleted_at.is_(None))
         .order_by(User.id)
-        .with_for_update()
+        .with_for_update(key_share=True)
         .execution_options(populate_existing=True)
     ).all()
     account = next((account for account in accounts if account.id == me), None)
@@ -173,7 +176,7 @@ def remove_address():
     account = db.session.scalar(
         select(User)
         .where(User.id == current_user.id, User.deleted_at.is_(None))
-        .with_for_update()
+        .with_for_update(key_share=True)
         .execution_options(populate_existing=True)
     )
     if account is None:

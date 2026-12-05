@@ -517,3 +517,28 @@ def test_distance_and_address_are_never_shown_to_a_contact(mock_app, ids, nomina
     for path in (f"/contacts/{ids['bob']}", "/contacts"):
         text = page_text(as_alice.get(path))
         assert "avenue du Parc" not in text and "2468" not in text and "G6V" not in text
+
+
+def test_saving_does_not_deadlock_with_a_contact_deletion(mock_app, ids, as_alice, nominatim):
+    relate(mock_app, ids["alice"], ids["bob"])
+    with mock_app.app_context():
+        engine = db.engine
+
+    with engine.connect() as deletion:
+        # What Bob's deletion holds, then does: his account's lock, then an email to Alice.
+        deletion.execute(
+            text('SELECT id FROM "user" WHERE id = :id FOR UPDATE'), {"id": ids["bob"]}
+        )
+        thread, results = in_thread(lambda: send(as_alice))
+        try:
+            assert waits_for_a_lock(mock_app, thread)
+            deletion.execute(
+                text("INSERT INTO outgoing_email (kind, recipient_id) VALUES ('test', :id)"),
+                {"id": ids["alice"]},
+            )
+            deletion.commit()
+        finally:
+            deletion.rollback()
+            thread.join(10)
+
+    assert results[0].headers["Location"] == "/profile"

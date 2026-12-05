@@ -68,8 +68,9 @@ fait du `.env` du serveur une condition de merge pour un réglage que rien ne de
    `strip`) : garder les coordonnées, sans appel (22). Sinon `geocoding.locate`, hors transaction ;
    `NOT_FOUND` ou `UNAVAILABLE` : réafficher avec le message.
 3. Transaction : `SELECT … FROM user WHERE id IN (moi, mes contacts) AND deleted_at IS NULL ORDER BY id
-   FOR UPDATE`, avec `populate_existing`. Mon compte absent : `rollback`, fin de session, `/login`.
-   `FOR UPDATE` sur les contacts aussi : sinon deux contacts qui enregistrent en même temps liraient
+   FOR NO KEY UPDATE`, avec `populate_existing`. Mon compte absent : `rollback`, fin de session, `/login`.
+   `FOR NO KEY UPDATE` sur les contacts aussi, et non `FOR UPDATE`, qui interbloquerait avec la
+   suppression du compte d'un contact (ses avis insérés demandent `FOR KEY SHARE` sur nos lignes) : sinon deux contacts qui enregistrent en même temps liraient
    chacun l'ancienne position de l'autre ; le tri par id évite l'interblocage, et
    `lock_live_accounts` (`FOR SHARE`, même ordre) se sérialise avec lui (17).
 4. Écrire les champs, `address = NULL` ; supprimer mes `contact_distance`, puis relire mes contacts
@@ -79,7 +80,7 @@ fait du `.env` du serveur une condition de merge pour un réglage que rien ne de
    `/profile`.
 
 `GET/POST /profile/adresse/retirer` (gabarit `profile/confirm_remove_address.html`) : sans adresse,
-redirection vers `/profile` (26). Le POST verrouille mon compte (`FOR UPDATE`), met à NULL les champs,
+redirection vers `/profile` (26). Le POST verrouille mon compte (`FOR NO KEY UPDATE`), met à NULL les champs,
 les coordonnées et `address`, supprime mes distances, commit, `flash`.
 
 ### Retrait d'un contact
@@ -126,5 +127,6 @@ nouvelles colonnes ; les distances tombent par la cascade de la relation.
 ## Migration Plan
 
 Révision additive seule (*expand*) : un retour arrière (ADR 0017) garde des colonnes et une table que
-l'ancien code ignore. Aucune donnée migrée : les adresses texte restent jusqu'à leur remplacement. Le
+l'ancien code ignore. Pendant cette fenêtre, une suppression de compte laisse l'adresse structurée et
+les coordonnées, et une acceptation n'écrit pas de distance, sans rattrapage au redéploiement. Aucune donnée migrée : les adresses texte restent jusqu'à leur remplacement. Le
 retrait de `user.address` viendra dans une révision séparée (ADR 0007).

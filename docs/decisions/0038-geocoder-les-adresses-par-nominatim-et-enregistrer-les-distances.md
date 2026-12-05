@@ -45,8 +45,8 @@ d'enregistrer la distance entre deux contacts.
 * **Distances.** Table `contact_distance` en paire rangée (`user_a_id < user_b_id`, ADR 0013), clé
   étrangère composite vers `contact_relation` en `ON DELETE CASCADE`, distance à vol d'oiseau en mètres
   entiers. Une ligne n'existe que si les deux contacts ont des coordonnées. Elle est écrite à
-  l'acceptation d'un contact et à l'enregistrement d'une adresse, sous verrou `FOR UPDATE` du compte et
-  de ses contacts ; elle disparaît avec la relation ou au retrait de l'adresse.
+  l'acceptation d'un contact et à l'enregistrement d'une adresse, sous verrou `FOR NO KEY UPDATE` du
+  compte et de ses contacts ; elle disparaît avec la relation ou au retrait de l'adresse.
 * **Vie privée.** Ni adresse, ni coordonnées, ni distance ne sont montrées à un autre utilisateur ni
   mises dans un courriel. La suppression d'un compte efface aussi les nouvelles colonnes : cet ADR
   complète l'ADR 0023 sans le remplacer. Le futur filtre par rayon devra empêcher de trianguler un
@@ -65,3 +65,6 @@ d'enregistrer la distance entre deux contacts.
   écriture d'adresse ou de relation doit la tenir à jour.
 * Mauvais, parce que l'enregistrement d'une adresse dépend d'un service extérieur : s'il est
   indisponible, l'utilisateur doit réessayer plus tard.
+* Mauvais, parce qu'un retour à l'image précédente (ADR 0017) garde l'adresse structurée et les
+  coordonnées d'un compte supprimé pendant la fenêtre, et n'écrit pas la distance des contacts acceptés
+  pendant celle-ci ; rien ne les rattrape au redéploiement.
