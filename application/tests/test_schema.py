@@ -45,6 +45,7 @@ EXPECTED_CONSTRAINT_NAMES = {
     "contact_distance": {
         "pk_contact_distance",
         "fk_contact_distance_user_a_id_contact_relation",
+        "ix_contact_distance_user_b_id",
         "ck_contact_distance_ordered_pair",
         "ck_contact_distance_meters_positive",
     },

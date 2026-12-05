@@ -10,7 +10,7 @@ depuis `application/`, `uv run paracelsus inject ../docs/schema.md` le régénè
 erDiagram
   contact_distance {
     INTEGER user_a_id PK,FK
-    INTEGER user_b_id PK,FK
+    INTEGER user_b_id PK,FK "indexed"
     INTEGER meters
   }
 

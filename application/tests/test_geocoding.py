@@ -1,3 +1,4 @@
+import http.client
 from decimal import Decimal
 from io import BytesIO
 from urllib.error import HTTPError, URLError
@@ -55,6 +56,8 @@ def test_first_result_with_a_civic_number_is_kept(mock_app, nominatim):
     "error",
     [
         TimeoutError("timed out"),
+        http.client.IncompleteRead(b"[{"),
+        http.client.BadStatusLine("garbage"),
         URLError("https://nominatim.openstreetmap.org/search?street=12+rue+des+%C3%89rables"),
         HTTPError("https://nominatim.openstreetmap.org/search", 429, "Too Many", {}, None),
     ],

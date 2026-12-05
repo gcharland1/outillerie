@@ -51,7 +51,7 @@ class ContactDistance(db.Model):
     """The straight-line distance between two contacts who both have coordinates (ADR 0038)"""
 
     user_a_id = db.Column(db.Integer, primary_key=True)
-    user_b_id = db.Column(db.Integer, primary_key=True)
+    user_b_id = db.Column(db.Integer, primary_key=True, index=True)
     meters = db.Column(db.Integer, nullable=False)
 
     __table_args__ = (

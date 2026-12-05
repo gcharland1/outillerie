@@ -23,11 +23,11 @@ processus ; autocomplétion.
 Une révision additive au nom ASCII :
 - `user` : `civic_number` (10), `unit` (10), `street` (120), `municipality` (100), `postal_code` (7),
   `province` (2), `latitude` `Numeric(5,3)`, `longitude` `Numeric(6,3)`, tous nullables ;
-  `ck_user_province` (13 codes) ; `ck_user_structured_address` : `civic_number`, `street`,
+  `ck_user_province_allowed` (13 codes) ; `ck_user_structured_address_complete` : `civic_number`, `street`,
   `municipality`, `postal_code`, `province`, `latitude` et `longitude` tous nuls ou tous non nuls.
 - `contact_distance` : `user_a_id`, `user_b_id` (clé primaire), `meters` `Integer NOT NULL`,
-  `ck_contact_distance_ordered_pair` (`user_a_id < user_b_id`), `ck_contact_distance_meters`
-  (`meters >= 0`), clé étrangère composite vers `contact_relation (user_a_id, user_b_id)`
+  `ck_contact_distance_ordered_pair` (`user_a_id < user_b_id`), `ck_contact_distance_meters_positive`
+  (`meters >= 0`), index `ix_contact_distance_user_b_id`, clé étrangère composite vers `contact_relation (user_a_id, user_b_id)`
   `ON DELETE CASCADE` : la suppression de compte efface les relations par un `delete()` en masse qui
   ne déclenche pas les cascades de l'ORM (18). Modèle `ContactDistance`, `passive_deletes=True` s'il a
   une relation ORM. Même fonction `pair()` que `ContactRelation`.
@@ -37,19 +37,22 @@ l'effacement de l'ADR 0023.
 
 ### Géocodage (7, 8, 9, 10, 16, 21, 23, 24 ; ADR 0031, 0038)
 `app/geocoding.py` :
-- `locate(civic_number, street, municipality, province)` rend `Located(latitude, longitude)`,
+- `locate(civic_number, street, municipality, province)` rend `Location(latitude, longitude)`,
   `NOT_FOUND` ou `UNAVAILABLE`, sans lever. `GET https://nominatim.openstreetmap.org/search` avec
   `street=<civique> <rue>`, `city`, `state` (nom de la province), `countrycodes=ca`, `format=jsonv2`,
   `addressdetails=1`, `limit=5` ; en-tête `User-Agent: L'Outillerie (<SITE_URL>)`. Premier résultat dont
   `address.house_number` existe ; coordonnées arrondies à 3 décimales (`Decimal.quantize`,
   `ROUND_HALF_UP`).
-- Délai `GEOCODING_TIMEOUT_SECONDS = 5`. `OSError` (dont `URLError`, `HTTPError`, `TimeoutError`) et
-  `ValueError` (JSON, champs) attrapés autour de l'appel et de la lecture : `UNAVAILABLE`, journal
+- Délai `GEOCODING_TIMEOUT_SECONDS = 5`, par opération du socket. `OSError` (dont `URLError`,
+  `HTTPError`, `TimeoutError`), `http.client.HTTPException` (réponse tronquée ou mal formée) et les
+  erreurs de lecture (`ValueError`, `TypeError`, `KeyError`, `AttributeError`, `ArithmeticError`)
+  attrapés autour de l'appel et de la lecture : `UNAVAILABLE`, journal
   `"Géocodage impossible : %s"` avec `type(error).__name__` seul, car le message d'une erreur `urllib`
   contient l'URL, donc l'adresse (23).
 - Limite : `threading.Lock` de module et `time.monotonic()` du dernier appel ; on attend jusqu'à une
   seconde après lui. Le verrou est pris avec `timeout=GEOCODING_TIMEOUT_SECONDS` ; échec :
-  `UNAVAILABLE` (24). Pris hors de toute transaction.
+  `UNAVAILABLE` (24). Avant l'appel, `save_address` termine par un `rollback` la transaction ouverte
+  par `load_user` : aucune connexion ni verrou de table n'est tenu pendant l'attente.
 - `distance_meters(a, b)` : haversine, rayon terrestre 6 371 008,8 m, arrondi à l'entier.
 - `PROVINCES` : codes et noms français des 13 provinces et territoires, dans l'ordre alphabétique du nom.
 
@@ -78,6 +81,11 @@ fait du `.env` du serveur une condition de merge pour un réglage que rien ne de
 `GET/POST /profile/adresse/retirer` (gabarit `profile/confirm_remove_address.html`) : sans adresse,
 redirection vers `/profile` (26). Le POST verrouille mon compte (`FOR UPDATE`), met à NULL les champs,
 les coordonnées et `address`, supprime mes distances, commit, `flash`.
+
+### Retrait d'un contact
+`contacts.remove` prend `lock_live_accounts` sur les deux comptes avant de supprimer la relation :
+sinon un enregistrement d'adresse concurrent relirait la relation encore visible et son insertion de
+distance échouerait sur la clé étrangère au commit du retrait.
 
 ### Acceptation d'un contact (4, 5)
 Dans `contacts.accept`, après `lock_live_accounts` et la création de la relation (`flush`), relire les

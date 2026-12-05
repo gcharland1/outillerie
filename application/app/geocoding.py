@@ -1,6 +1,7 @@
 """Locating a civic number with Nominatim, OpenStreetMap's geocoder, and distances between two
 locations (ADR 0038)."""
 
+import http.client
 import json
 import math
 import threading
@@ -93,7 +94,15 @@ def _search(request):
             if result.get("address", {}).get("house_number"):
                 return Location(_rounded(result["lat"]), _rounded(result["lon"]))
     # An urllib error's message holds the URL, so the address: only its type is logged.
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, ArithmeticError) as error:
+    except (
+        OSError,
+        http.client.HTTPException,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        ArithmeticError,
+    ) as error:
         current_app.logger.error("Géocodage impossible : %s", type(error).__name__)
         return UNAVAILABLE
     return NOT_FOUND

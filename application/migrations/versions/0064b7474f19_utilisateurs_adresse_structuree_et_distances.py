@@ -52,9 +52,16 @@ def upgrade():
         ),
         sa.PrimaryKeyConstraint("user_a_id", "user_b_id", name=op.f("pk_contact_distance")),
     )
+    with op.batch_alter_table("contact_distance", schema=None) as batch_op:
+        batch_op.create_index(
+            batch_op.f("ix_contact_distance_user_b_id"), ["user_b_id"], unique=False
+        )
 
 
 def downgrade():
+    with op.batch_alter_table("contact_distance", schema=None) as batch_op:
+        batch_op.drop_index(batch_op.f("ix_contact_distance_user_b_id"))
+
     op.drop_table("contact_distance")
 
     with op.batch_alter_table("user", schema=None) as batch_op:

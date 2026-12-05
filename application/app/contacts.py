@@ -185,6 +185,8 @@ def confirm_remove(user_id):
 @bp.route("/<int:user_id>/remove", methods=["POST"])
 @login_required
 def remove(user_id):
+    # Waits for an address being saved, whose distances read the contacts (ADR 0038).
+    lock_live_accounts(current_user.id, user_id)
     _, relation = _contact_relation(user_id)
     if relation is None:
         return _back_from_not_a_contact()

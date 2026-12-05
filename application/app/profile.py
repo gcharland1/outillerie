@@ -126,7 +126,8 @@ def save_address():
     if addresses.same_place(current_user, values):
         location = geocoding.Location(current_user.latitude, current_user.longitude)
     else:
-        # Outside any transaction: no lock is held while Nominatim answers.
+        # Ends the transaction load_user began: nothing is held while Nominatim answers.
+        db.session.rollback()
         location = geocoding.locate(*(values[field] for field in addresses.SEARCHED_FIELDS))
         if location in (geocoding.NOT_FOUND, geocoding.UNAVAILABLE):
             flash(ADDRESS_NOT_FOUND if location == geocoding.NOT_FOUND else ADDRESS_UNAVAILABLE)

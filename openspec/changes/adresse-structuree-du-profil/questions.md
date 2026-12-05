@@ -36,17 +36,17 @@ commentaire de tri (`understood`, 2026-12-05), puis quatre agents (code, specs e
 | 28 | Courriel non confirmé | Peut enregistrer une adresse, comme aujourd'hui | `profile.py:78-100` | dépôt |
 | 29 | Spec des distances | Exigence ADDED « Distance entre deux contacts » dans `contacts` ; « Acceptation » et « Retrait » inchangées | Inferred | convention |
 | 30 | ADR | Un seul : 0038, qui complète 0023 sans le remplacer et cite 0007, 0013, 0031 | ADR 0026 (précédent « complète ») | convention |
+| 31 | Contact accepté pendant l'enregistrement d'une adresse | Contacts relus après les verrous, sinon la distance du nouveau contact serait effacée | Grille (concurrence) ; Inferred du verrou de #17 | convention (ajoutée) |
 
-## Conventions annoncées par le tri (non renversées)
+## Conventions annoncées par le tri
 
 Colonnes nullables sur `user`, pays non stocké ; distances en paire rangée liée à la relation de contact en
 cascade ; mètres entiers, recalcul dans la transaction ; appel hors transaction puis verrou des comptes ;
 1 requête/s par verrou du processus ; recherche structurée sans code postal ni unité ; code postal
 `A1A 1A1`, 13 provinces et territoires ; format d'affichage ; pages `/profile/adresse` et
 `/profile/adresse/retirer` ; formulaire du profil réduit au téléphone ; attribution sous le formulaire ;
-configuration par variables d'environnement ; erreurs réseau journalisées par leur type ; anonymisation
+configuration par variables d'environnement (renversée par #16) ; erreurs réseau journalisées par leur type ; anonymisation
 étendue (ADR 0023) ; aucune migration de données.
 
-| 31 | Contact accepté pendant l'enregistrement d'une adresse | Contacts relus après les verrous, sinon la distance du nouveau contact serait effacée | Grille (concurrence) ; Inferred du verrou de #17 | convention (ajoutée) |
 
 Décomptes : issue 4, utilisateur 11, dépôt 2, convention 16. Aucune question `utilisateur` ouverte.
