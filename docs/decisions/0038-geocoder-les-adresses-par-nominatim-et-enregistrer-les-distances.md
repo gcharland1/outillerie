@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-05
 decision-makers: Gabriel Charland
 ---
@@ -12,7 +12,7 @@ Le futur filtre de recherche par rayon doit comparer les adresses des utilisateu
 profil est un texte libre de 250 caractères, sans coordonnées (issue #74). Il faut choisir comment
 valider une adresse et en tirer une position, où ranger l'adresse structurée, et comment garder les
 distances entre contacts. Le tri de #57 avait renvoyé ce choix à un ADR (géocodage, schéma, vie privée).
-Changement OpenSpec : `openspec/changes/adresse-structuree-du-profil/` (décisions et sources dans
+Changement OpenSpec : `openspec/changes/archive/2026-12-05-adresse-structuree-du-profil/` (décisions et sources dans
 `questions.md`).
 
 ## Options considérées
