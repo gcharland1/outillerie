@@ -177,6 +177,7 @@ DESTRUCTIVE_LABELS = {
     "Confirmer le retrait",
     "Annuler le prêt",
     "Retirer ma demande",
+    "Retirer mon adresse",
     "Supprimer mon compte",
     "Confirmer la suppression",
     "Déconnecter tous mes appareils",

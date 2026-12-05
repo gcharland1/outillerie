@@ -21,9 +21,6 @@
     <p>Courriel : {{ current_user.email }}</p>
     <form action="{{ url_for('profile.save') }}" method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label for="address">Adresse:</label>
-        <input type="text" id="address" name="address" value="{{ values.address }}" autocomplete="street-address" />
-
         <label for="phone">Téléphone:</label>
         <input type="tel" id="phone" name="phone" value="{{ values.phone }}" autocomplete="tel" />
 
@@ -31,6 +28,25 @@
             <button type="submit" class="button primary">Enregistrer</button>
         </div>
     </form>
+</section>
+<section class="card">
+    <header>
+        <h3>Mon adresse</h3>
+    </header>
+    {% if address_lines %}
+    <p class="address-lines">{{ address_lines[0] }}<br>{{ address_lines[1] }}</p>
+    {% elif current_user.address %}
+    <p>{{ current_user.address }}</p>
+    <p>Votre adresse n'est pas vérifiée. Modifiez-la pour profiter des fonctions de proximité.</p>
+    {% else %}
+    <p>Aucune adresse</p>
+    {% endif %}
+    <div class="actions">
+        <a class="button primary" href="{{ url_for('profile.edit_address') }}">Modifier mon adresse</a>
+        {% if has_address %}
+        <a class="button error" href="{{ url_for('profile.confirm_remove_address') }}">Retirer mon adresse</a>
+        {% endif %}
+    </div>
 </section>
 <section class="card">
     <header>

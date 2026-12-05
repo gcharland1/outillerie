@@ -431,3 +431,8 @@ form:has(#photo-replace:checked):has(#photo-remove:checked) [type="submit"] {
 .switch-option {
     margin-top: calc(var(--gap) / 2);
 }
+
+/* Keeps Canada Post's two spaces before the postal code. */
+.address-lines {
+    white-space: pre-wrap;
+}

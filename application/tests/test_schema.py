@@ -8,7 +8,12 @@ from app.extensions import db
 from tests.conftest import app_config
 
 EXPECTED_CONSTRAINT_NAMES = {
-    "user": {"pk_user", "uq_user_email_lower"},
+    "user": {
+        "pk_user",
+        "uq_user_email_lower",
+        "ck_user_province_allowed",
+        "ck_user_structured_address_complete",
+    },
     "tool": {"pk_tool", "fk_tool_owner_id_user", "ix_tool_owner_id", "ck_tool_tool_condition"},
     "tool_photo": {"pk_tool_photo", "fk_tool_photo_tool_id_tool"},
     "loan": {
@@ -36,6 +41,13 @@ EXPECTED_CONSTRAINT_NAMES = {
         "fk_contact_relation_user_b_id_user",
         "ix_contact_relation_user_b_id",
         "ck_contact_relation_ordered_pair",
+    },
+    "contact_distance": {
+        "pk_contact_distance",
+        "fk_contact_distance_user_a_id_contact_relation",
+        "ix_contact_distance_user_b_id",
+        "ck_contact_distance_ordered_pair",
+        "ck_contact_distance_meters_positive",
     },
     "notification_preference": {
         "pk_notification_preference",
@@ -241,4 +253,71 @@ def test_revisions_hold_the_dates_of_claimed_loans(migrated_app):
                     "VALUES (1, 1, '2026-11-04', '2026-11-06', 'handover_claimed')"
                 )
             )
+        db.session.rollback()
+
+
+ADDRESS_COLUMNS = {
+    "civic_number",
+    "unit",
+    "street",
+    "municipality",
+    "postal_code",
+    "province",
+    "latitude",
+    "longitude",
+}
+
+
+def test_structured_address_round_trip(migrated_app):
+    with migrated_app.app_context():
+        db.session.execute(
+            text(
+                'INSERT INTO "user" (password, email, first_name, last_name, civic_number, street, '
+                "municipality, postal_code, province, latitude, longitude) VALUES "
+                "('hash', 'alice@example.com', 'Alice', 'Tremblay', '12', 'rue des Érables', "
+                "'Québec', 'G1A 1A1', 'QC', 46.812, -71.208), "
+                "('hash', 'bob@example.com', 'Bob', 'Gagnon', '8', 'avenue du Parc', "
+                "'Lévis', 'G6V 2B3', 'QC', 46.803, -71.177);"
+                "INSERT INTO contact_relation (user_a_id, user_b_id) VALUES (1, 2);"
+                "INSERT INTO contact_distance (user_a_id, user_b_id, meters) VALUES (1, 2, 2500)"
+            )
+        )
+        db.session.commit()
+        db.session.remove()
+
+        flask_migrate.downgrade(revision="85ab0b7c0c5c")
+        assert not ADDRESS_COLUMNS & user_columns()
+        assert "contact_distance" not in db.inspect(db.engine).get_table_names()
+        db.session.remove()
+
+        flask_migrate.upgrade()
+        assert user_columns() >= ADDRESS_COLUMNS
+        assert constraint_names("user") == EXPECTED_CONSTRAINT_NAMES["user"]
+
+
+def test_partial_structured_address_is_refused(migrated_app):
+    with migrated_app.app_context():
+        with pytest.raises(IntegrityError, match="ck_user_structured_address_complete"):
+            db.session.execute(
+                text(
+                    'INSERT INTO "user" (password, email, first_name, last_name, civic_number) '
+                    "VALUES ('hash', 'alice@example.com', 'Alice', 'Tremblay', '12')"
+                )
+            )
+        db.session.rollback()
+
+
+def test_distance_goes_with_its_relation(migrated_app):
+    with migrated_app.app_context():
+        db.session.execute(
+            text(
+                'INSERT INTO "user" (password, email, first_name, last_name) VALUES '
+                "('hash', 'alice@example.com', 'Alice', 'Tremblay'), "
+                "('hash', 'bob@example.com', 'Bob', 'Gagnon');"
+                "INSERT INTO contact_relation (user_a_id, user_b_id) VALUES (1, 2);"
+                "INSERT INTO contact_distance (user_a_id, user_b_id, meters) VALUES (1, 2, 0);"
+                "DELETE FROM contact_relation"
+            )
+        )
+        assert db.session.scalar(text("SELECT count(*) FROM contact_distance")) == 0
         db.session.rollback()

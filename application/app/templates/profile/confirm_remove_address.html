@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row is-center">
+    <div class="col-12 col-8-md card">
+        <header>
+            <h3>Retirer votre adresse ?</h3>
+        </header>
+        <p>Votre adresse et les distances avec vos contacts seront effacées.</p>
+        <form action="{{ url_for('profile.remove_address') }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="actions">
+                <a class="button" href="{{ url_for('profile.show') }}">Annuler</a>
+                <button type="submit" class="button error">Retirer mon adresse</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

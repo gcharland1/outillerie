@@ -4,7 +4,7 @@ from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
-from app import catalog, notifications, text_search
+from app import addresses, catalog, notifications, text_search
 from app.extensions import db
 from models.contact import ContactRelation, ContactRequest
 from models.user import User
@@ -140,6 +140,9 @@ def accept(request_id):
     requester = contact_request.requester
     db.session.add(ContactRelation.between(contact_request.requester_id, current_user.id))
     db.session.delete(contact_request)
+    # The relation first: the distance's foreign key refers to it.
+    db.session.flush()
+    addresses.record_distance(contact_request.requester_id, current_user.id)
     notifications.enqueue("contact_accepted", contact_request.requester_id, current_user.id)
     db.session.commit()
     flash(
@@ -182,6 +185,8 @@ def confirm_remove(user_id):
 @bp.route("/<int:user_id>/remove", methods=["POST"])
 @login_required
 def remove(user_id):
+    # Waits for an address being saved, whose distances read the contacts (ADR 0038).
+    lock_live_accounts(current_user.id, user_id)
     _, relation = _contact_relation(user_id)
     if relation is None:
         return _back_from_not_a_contact()
