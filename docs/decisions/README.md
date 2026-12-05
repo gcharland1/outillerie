@@ -58,3 +58,4 @@ structure de l'app, outil de dev, convention transverse. Un détail d'implément
 | 0035 | [Résumé des nouveaux outils des contacts](0035-resume-des-nouveaux-outils-des-contacts.md) | accepted |
 | 0036 | [Réinitialiser et changer le mot de passe](0036-reinitialiser-et-changer-le-mot-de-passe.md) | accepted |
 | 0037 | [Règle commune des mots de passe](0037-regle-commune-des-mots-de-passe.md) | accepted |
+| 0038 | [Géocoder les adresses par Nominatim et enregistrer les distances entre contacts](0038-geocoder-les-adresses-par-nominatim-et-enregistrer-les-distances.md) | proposed |

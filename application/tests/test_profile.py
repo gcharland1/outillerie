@@ -5,13 +5,22 @@ from datetime import timedelta
 from html import unescape
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import catalog, photos, profile
 from app.contacts import lock_live_accounts
 from app.extensions import db
-from models import ContactRelation, ContactRequest, Loan, LoanStatus, Tool, ToolCondition, User
+from models import (
+    ContactDistance,
+    ContactRelation,
+    ContactRequest,
+    Loan,
+    LoanStatus,
+    Tool,
+    ToolCondition,
+    User,
+)
 from tests.conftest import (
     NEW_PASSWORD,
     USER_PASSWORD,
@@ -111,15 +120,12 @@ def test_visitor_posts_change_nothing(mock_app, ids, csrf_client):
 
 
 def test_profile_page_shows_name_and_email_as_text(mock_app, ids, as_alice):
-    set_account(mock_app, ids["alice"], address="12 rue des Érables")
-
     text = page_text(as_alice.get("/profile"))
 
     assert "<h3>Alice Tremblay</h3>" in text
     assert "alice@example.com" in text
-    assert field_value(text, "address") == "12 rue des Érables"
     assert field_value(text, "phone") == ""
-    for name in ("first_name", "last_name", "email"):
+    for name in ("first_name", "last_name", "email", "address"):
         assert f'name="{name}"' not in text
     assert '<button type="submit" class="button primary">Enregistrer</button>' in text
 
@@ -131,44 +137,12 @@ def test_own_name_is_not_a_link(as_alice):
     assert 'href="/contacts/' not in text
 
 
-# Modification de l'adresse et du téléphone
-
-
-def save(client, address="", phone="", **fields):
-    return client.post("/profile", data={"address": address, "phone": phone, **fields})
-
-
-def test_phone_is_stripped_and_kept_as_typed(mock_app, ids, as_alice):
-    response = as_alice.post(
-        "/profile", data={"address": "", "phone": " (418) 555-0123 "}, follow_redirects=True
-    )
-
-    assert account(mock_app, ids["alice"])["phone"] == "(418) 555-0123"
-    assert response.request.path == "/profile"
-    assert f'<div class="flash flash-success">{SAVED}</div>' in page_text(response)
-
-
-def test_address_is_replaced(mock_app, ids, as_alice):
+def test_name_email_and_address_sent_are_ignored(mock_app, ids, as_alice):
     set_account(mock_app, ids["alice"], address="12 rue des Érables")
 
-    save(as_alice, address="8 avenue du Parc")
-
-    assert account(mock_app, ids["alice"])["address"] == "8 avenue du Parc"
-
-
-@pytest.mark.parametrize("address", ["", "   "])
-def test_empty_address_is_removed(mock_app, ids, as_alice, address):
-    set_account(mock_app, ids["alice"], address="12 rue des Érables", phone="418")
-
-    save(as_alice, address=address, phone="")
-
-    assert account(mock_app, ids["alice"])["address"] is None
-    assert account(mock_app, ids["alice"])["phone"] is None
-
-
-def test_name_and_email_sent_are_ignored(mock_app, ids, as_alice):
     save(
         as_alice,
+        phone="418",
         address="8 avenue du Parc",
         first_name="Eve",
         last_name="Roy",
@@ -176,47 +150,69 @@ def test_name_and_email_sent_are_ignored(mock_app, ids, as_alice):
     )
 
     stored = account(mock_app, ids["alice"])
-    assert (stored["first_name"], stored["last_name"], stored["email"]) == (
+    assert (stored["first_name"], stored["last_name"], stored["email"], stored["address"]) == (
         "Alice",
         "Tremblay",
         "alice@example.com",
+        "12 rue des Érables",
     )
-    assert stored["address"] == "8 avenue du Parc"
+    assert stored["phone"] == "418"
 
 
-# Validation de l'adresse et du téléphone
+# Modification du téléphone
 
 
-def test_limits_are_the_columns_lengths():
-    assert (profile.ADDRESS_MAX_LENGTH, profile.PHONE_MAX_LENGTH) == (250, 20)
+def save(client, phone="", **fields):
+    return client.post("/profile", data={"phone": phone, **fields})
 
 
-def test_too_long_address_saves_nothing(mock_app, ids, as_alice):
-    set_account(mock_app, ids["alice"], address="12 rue des Érables", phone="418")
-    address = "a" * 251
+def test_phone_is_stripped_and_kept_as_typed(mock_app, ids, as_alice):
+    response = as_alice.post("/profile", data={"phone": " (418) 555-0123 "}, follow_redirects=True)
 
-    text = page_text(save(as_alice, address=f" {address} ", phone="(418) 555-0123"))
-
-    assert "L'adresse ne doit pas dépasser 250 caractères" in text
-    assert SAVED not in text
-    assert field_value(text, "address") == address
-    assert field_value(text, "phone") == "(418) 555-0123"
-    stored = account(mock_app, ids["alice"])
-    assert (stored["address"], stored["phone"]) == ("12 rue des Érables", "418")
+    assert account(mock_app, ids["alice"])["phone"] == "(418) 555-0123"
+    assert response.request.path == "/profile"
+    assert f'<div class="flash flash-success">{SAVED}</div>' in page_text(response)
 
 
-def test_limit_lengths_are_accepted(mock_app, ids, as_alice):
-    save(as_alice, address="a" * 250, phone="1" * 20)
+@pytest.mark.parametrize("phone", ["", "   "])
+def test_empty_phone_is_removed(mock_app, ids, as_alice, phone):
+    set_account(mock_app, ids["alice"], phone="418")
 
-    stored = account(mock_app, ids["alice"])
-    assert (stored["address"], stored["phone"]) == ("a" * 250, "1" * 20)
+    save(as_alice, phone=phone)
+
+    assert account(mock_app, ids["alice"])["phone"] is None
+
+
+def test_text_address_is_kept_when_the_phone_is_saved(mock_app, ids, as_alice):
+    set_account(mock_app, ids["alice"], address="12 rue des Érables")
+
+    save(as_alice, phone="418")
+
+    assert account(mock_app, ids["alice"])["address"] == "12 rue des Érables"
+
+
+# Validation du téléphone
+
+
+def test_phone_limit_is_the_column_length():
+    assert profile.PHONE_MAX_LENGTH == 20
+
+
+def test_limit_length_is_accepted(mock_app, ids, as_alice):
+    save(as_alice, phone="1" * 20)
+
+    assert account(mock_app, ids["alice"])["phone"] == "1" * 20
 
 
 def test_too_long_phone_is_refused(mock_app, ids, as_alice):
+    set_account(mock_app, ids["alice"], phone="418")
+
     text = page_text(save(as_alice, phone="1" * 21))
 
     assert "Le téléphone ne doit pas dépasser 20 caractères" in text
-    assert account(mock_app, ids["alice"])["phone"] is None
+    assert SAVED not in text
+    assert field_value(text, "phone") == "1" * 21
+    assert account(mock_app, ids["alice"])["phone"] == "418"
 
 
 def test_phone_with_other_characters_is_refused(mock_app, ids, as_alice):
@@ -231,27 +227,87 @@ def test_phone_with_other_characters_is_refused(mock_app, ids, as_alice):
 
 
 def test_every_error_is_shown(mock_app, ids, as_alice):
-    text = page_text(save(as_alice, address="a" * 251, phone="x" * 21))
+    text = page_text(save(as_alice, phone="x" * 21))
 
-    assert len(re.findall(r'<div class="flash flash-message">', text)) == 3
-
-
-def test_address_is_shown_as_text(mock_app, ids, as_alice):
-    save(as_alice, address="<script>alert(1)</script>")
-
-    raw = as_alice.get("/profile").get_data(as_text=True)
-
-    assert "<script>alert(1)</script>" not in raw
-    assert 'value="&lt;script&gt;alert(1)&lt;/script&gt;"' in raw
+    assert len(re.findall(r'<div class="flash flash-message">', text)) == 2
 
 
 def test_profile_without_csrf_token_is_refused(mock_app, ids, csrf_client):
     log_in_with_page_token(csrf_client, "alice@example.com", USER_PASSWORD)
 
-    response = save(csrf_client, address="8 avenue du Parc")
+    response = save(csrf_client, phone="418")
 
     assert response.status_code == 400
-    assert account(mock_app, ids["alice"])["address"] is None
+    assert account(mock_app, ids["alice"])["phone"] is None
+
+
+# Section « Mon adresse »
+
+EDIT_ADDRESS = '<a class="button primary" href="/profile/adresse">Modifier mon adresse</a>'
+REMOVE_ADDRESS = '<a class="button error" href="/profile/adresse/retirer">Retirer mon adresse</a>'
+UNVERIFIED = (
+    "Votre adresse n'est pas vérifiée. Modifiez-la pour profiter des fonctions de proximité."
+)
+ERABLES = {
+    "civic_number": "12",
+    "unit": "3",
+    "street": "rue des Érables",
+    "municipality": "Québec",
+    "province": "QC",
+    "postal_code": "G1A 1A1",
+    "latitude": 46.812,
+    "longitude": -71.208,
+}
+
+
+def test_structured_address_follows_canada_post(mock_app, ids, as_alice):
+    set_account(mock_app, ids["alice"], **ERABLES)
+
+    text = page_text(as_alice.get("/profile"))
+
+    assert "<p>3-12 rue des Érables<br>Québec QC  G1A 1A1</p>" in text
+    assert EDIT_ADDRESS in text and REMOVE_ADDRESS in text
+    assert UNVERIFIED not in text
+
+
+def test_structured_address_without_unit(mock_app, ids, as_alice):
+    parc = {"civic_number": "8", "unit": None, "street": "avenue du Parc"}
+    set_account(
+        mock_app,
+        ids["alice"],
+        **{**ERABLES, **parc, "municipality": "Lévis", "postal_code": "G6V 2B3"},
+    )
+
+    text = page_text(as_alice.get("/profile"))
+
+    assert "<p>8 avenue du Parc<br>Lévis QC  G6V 2B3</p>" in text
+
+
+def test_text_address_is_shown_with_a_warning(mock_app, ids, as_alice):
+    set_account(mock_app, ids["alice"], address="12 rue des Érables")
+
+    text = page_text(as_alice.get("/profile"))
+
+    assert "<p>12 rue des Érables</p>" in text
+    assert UNVERIFIED in text
+    assert EDIT_ADDRESS in text and REMOVE_ADDRESS in text
+
+
+def test_no_address(as_alice):
+    text = page_text(as_alice.get("/profile"))
+
+    assert "<p>Aucune adresse</p>" in text
+    assert EDIT_ADDRESS in text
+    assert REMOVE_ADDRESS not in text
+
+
+def test_text_address_is_shown_as_text(mock_app, ids, as_alice):
+    set_account(mock_app, ids["alice"], address="<script>alert(1)</script>")
+
+    raw = as_alice.get("/profile").get_data(as_text=True)
+
+    assert "<script>alert(1)</script>" not in raw
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in raw
 
 
 # Section « Supprimer mon compte »
@@ -523,6 +579,22 @@ def test_personal_data_are_erased(mock_app, ids, as_alice):
     with mock_app.app_context():
         password = db.session.get(User, ids["alice"]).password
     assert not check_password_hash(password, USER_PASSWORD)
+
+
+def test_structured_address_and_distances_are_erased(mock_app, ids, as_alice):
+    set_account(mock_app, ids["alice"], **ERABLES)
+    set_account(mock_app, ids["bob"], **ERABLES)
+    with mock_app.app_context():
+        make_contact_relation(ids["alice"], ids["bob"])
+        db.session.add(ContactDistance.between(ids["alice"], ids["bob"], 0))
+        db.session.commit()
+
+    delete_account(as_alice)
+
+    with mock_app.app_context():
+        alice = db.session.get(User, ids["alice"])
+        assert [getattr(alice, field) for field in ERABLES] == [None] * len(ERABLES)
+        assert db.session.scalar(select(func.count()).select_from(ContactDistance)) == 0
 
 
 def test_contacts_are_undone_both_ways(mock_app, ids, as_alice):

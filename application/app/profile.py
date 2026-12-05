@@ -12,9 +12,11 @@ from sqlalchemy.orm import joinedload
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import (
+    addresses,
     auth,
     catalog,
     email_confirmation,
+    geocoding,
     loans,
     notifications,
     password_reset,
@@ -29,15 +31,19 @@ from models.notification import NotificationPreference, OutgoingEmail, OutgoingS
 from models.tool import Tool
 from models.user import User
 
-ADDRESS_MAX_LENGTH = User.address.type.length
 PHONE_MAX_LENGTH = User.phone.type.length
 PHONE_CHARACTERS = re.compile(r"[0-9 +\-().]*")
 
 SAVED = "Votre profil a été enregistré"
-ADDRESS_TOO_LONG = f"L'adresse ne doit pas dépasser {ADDRESS_MAX_LENGTH} caractères"
 PHONE_TOO_LONG = f"Le téléphone ne doit pas dépasser {PHONE_MAX_LENGTH} caractères"
 PHONE_INVALID = (
     "Le téléphone ne peut contenir que des chiffres, des espaces et les caractères + - ( ) ."
+)
+ADDRESS_SAVED = "Votre adresse a été enregistrée"
+ADDRESS_REMOVED = "Votre adresse a été retirée"
+ADDRESS_NOT_FOUND = "Adresse introuvable. Vérifiez le numéro civique, la rue et la municipalité."
+ADDRESS_UNAVAILABLE = (
+    "La vérification de l'adresse est impossible pour le moment. Réessayez plus tard."
 )
 LOANS_IN_PROGRESS = "Tous vos prêts en cours doivent être complétés avant de supprimer votre compte"
 MISMATCH = "Le nom ou le mot de passe ne correspond pas"
@@ -71,15 +77,14 @@ def inject_email_to_confirm():
 @bp.route("")
 @login_required
 def show():
-    values = {"address": current_user.address or "", "phone": current_user.phone or ""}
-    return _render_show(values)
+    return _render_show({"phone": current_user.phone or ""})
 
 
 @bp.route("", methods=["POST"])
 @login_required
 def save():
-    # Only these two fields: a submitted name or email is ignored.
-    values = {field: request.form.get(field, "").strip() for field in ("address", "phone")}
+    # Only this field: a submitted name, email or address is ignored.
+    values = {"phone": request.form.get("phone", "").strip()}
     errors = _profile_errors(values)
     if errors:
         for error in errors:
@@ -89,7 +94,7 @@ def save():
     result = db.session.execute(
         update(User)
         .where(User.id == current_user.id, User.deleted_at.is_(None))
-        .values(address=values["address"] or None, phone=values["phone"] or None)
+        .values(phone=values["phone"] or None)
         .execution_options(synchronize_session=False)
     )
     db.session.commit()
@@ -97,6 +102,89 @@ def save():
         logout_user()
         return redirect(url_for("auth.login"))
     flash(SAVED, "success")
+    return redirect(url_for("profile.show"))
+
+
+@bp.route("/adresse")
+@login_required
+def edit_address():
+    values = {field: getattr(current_user, field) or "" for field in addresses.FIELDS}
+    values["province"] = values["province"] or addresses.DEFAULT_PROVINCE
+    return _render_address(values)
+
+
+@bp.route("/adresse", methods=["POST"])
+@login_required
+def save_address():
+    values = {field: request.form.get(field, "").strip() for field in addresses.FIELDS}
+    errors = addresses.errors(values)
+    if errors:
+        for error in errors:
+            flash(error)
+        return _render_address(values)
+    values["postal_code"] = addresses.normalized_postal_code(values["postal_code"])
+    if addresses.same_place(current_user, values):
+        location = geocoding.Location(current_user.latitude, current_user.longitude)
+    else:
+        # Outside any transaction: no lock is held while Nominatim answers.
+        location = geocoding.locate(*(values[field] for field in addresses.SEARCHED_FIELDS))
+        if location in (geocoding.NOT_FOUND, geocoding.UNAVAILABLE):
+            flash(ADDRESS_NOT_FOUND if location == geocoding.NOT_FOUND else ADDRESS_UNAVAILABLE)
+            return _render_address(values)
+    me = current_user.id
+    # Exclusive on the contacts too: two contacts saving at once each read the other's new
+    # position; sorted by id like lock_live_accounts, which takes the same rows.
+    accounts = db.session.scalars(
+        select(User)
+        .where(or_(User.id == me, User.id.in_(addresses.contacts_of(me))))
+        .where(User.deleted_at.is_(None))
+        .order_by(User.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    account = next((account for account in accounts if account.id == me), None)
+    if account is None:
+        db.session.rollback()
+        logout_user()
+        return redirect(url_for("auth.login"))
+    for field in addresses.FIELDS:
+        setattr(account, field, values[field] or None)
+    account.latitude = location.latitude
+    account.longitude = location.longitude
+    account.address = None
+    addresses.replace_distances(account)
+    db.session.commit()
+    flash(ADDRESS_SAVED, "success")
+    return redirect(url_for("profile.show"))
+
+
+@bp.route("/adresse/retirer", methods=["GET"])
+@login_required
+def confirm_remove_address():
+    if not addresses.has_address(current_user):
+        return redirect(url_for("profile.show"))
+    return render_template("profile/confirm_remove_address.html")
+
+
+@bp.route("/adresse/retirer", methods=["POST"])
+@login_required
+def remove_address():
+    account = db.session.scalar(
+        select(User)
+        .where(User.id == current_user.id, User.deleted_at.is_(None))
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if account is None:
+        logout_user()
+        return redirect(url_for("auth.login"))
+    if not addresses.has_address(account):
+        db.session.rollback()
+        return redirect(url_for("profile.show"))
+    addresses.clear(account)
+    addresses.delete_distances(account.id)
+    db.session.commit()
+    flash(ADDRESS_REMOVED, "success")
     return redirect(url_for("profile.show"))
 
 
@@ -158,8 +246,7 @@ def change_password():
         db.session.rollback()
         for error in errors:
             flash(error)
-        values = {"address": current_user.address or "", "phone": current_user.phone or ""}
-        return _render_show(values)
+        return _render_show({"phone": current_user.phone or ""})
     account.password = generate_password_hash(new, method="pbkdf2:sha256")
     # Refuses every other session and remember cookie of the account (ADR 0028).
     account.session_version += 1
@@ -273,7 +360,8 @@ def delete_account():
     db.session.execute(delete(OutgoingEmail).where(OutgoingEmail.id.in_(pending)))
     account = db.session.get(User, me)
     account.email = None
-    account.address = None
+    # Its distances went with its contact relations, by the database's cascade.
+    addresses.clear(account)
     account.phone = None
     # A hash in the expected format of a secret thrown away: no password ever matches it.
     account.password = generate_password_hash(secrets.token_urlsafe(32))
@@ -315,8 +403,6 @@ def _involving(user_id):
 
 def _profile_errors(values):
     errors = []
-    if len(values["address"]) > ADDRESS_MAX_LENGTH:
-        errors.append(ADDRESS_TOO_LONG)
     if len(values["phone"]) > PHONE_MAX_LENGTH:
         errors.append(PHONE_TOO_LONG)
     if not PHONE_CHARACTERS.fullmatch(values["phone"]):
@@ -337,8 +423,20 @@ def _render_show(values):
     return render_template(
         "profile/show.html",
         values=values,
+        address_lines=(
+            addresses.lines(current_user)
+            if addresses.has_structured_address(current_user)
+            else None
+        ),
+        has_address=addresses.has_address(current_user),
         loans_in_progress=loans_in_progress(current_user.id),
         password_help=passwords.HELP,
+    )
+
+
+def _render_address(values):
+    return render_template(
+        "profile/address.html", values=values, provinces=geocoding.PROVINCES.items()
     )
 
 

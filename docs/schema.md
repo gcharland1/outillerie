@@ -8,6 +8,12 @@ depuis `application/`, `uv run paracelsus inject ../docs/schema.md` le régénè
 <!-- BEGIN_SQLALCHEMY_DOCS -->
 ```mermaid
 erDiagram
+  contact_distance {
+    INTEGER user_a_id PK,FK
+    INTEGER user_b_id PK,FK
+    INTEGER meters
+  }
+
   contact_relation {
     INTEGER user_a_id PK,FK
     INTEGER user_b_id PK,FK "indexed"
@@ -92,6 +98,14 @@ erDiagram
     VARCHAR(250) email "nullable"
     VARCHAR(250) address "nullable"
     VARCHAR(20) phone "nullable"
+    VARCHAR(10) civic_number "nullable"
+    VARCHAR(10) unit "nullable"
+    VARCHAR(120) street "nullable"
+    VARCHAR(100) municipality "nullable"
+    VARCHAR(7) postal_code "nullable"
+    VARCHAR(2) province "nullable"
+    NUMERIC(5-3) latitude "nullable"
+    NUMERIC(6-3) longitude "nullable"
     DATETIME deleted_at "nullable"
     DATETIME email_confirmed_at "nullable"
     DATETIME email_confirmation_sent_at "nullable"
@@ -100,6 +114,8 @@ erDiagram
     DATETIME preferences_seen_at "nullable"
   }
 
+  contact_relation ||--o| contact_distance : user_a_id
+  contact_relation ||--o| contact_distance : user_b_id
   user ||--o| contact_relation : user_a_id
   user ||--o| contact_relation : user_b_id
   user ||--o{ contact_request : requester_id

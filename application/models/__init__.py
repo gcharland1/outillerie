@@ -1,5 +1,5 @@
 from app.extensions import db
-from models.contact import ContactRelation, ContactRequest
+from models.contact import ContactDistance, ContactRelation, ContactRequest
 from models.loan import Loan, LoanStatus
 from models.notification import EmailQuota, NotificationPreference, OutgoingEmail, OutgoingStatus
 from models.tool import Tool, ToolCondition, ToolPhoto
@@ -10,6 +10,7 @@ Base = db.Model
 
 __all__ = [
     "Base",
+    "ContactDistance",
     "ContactRelation",
     "ContactRequest",
     "EmailQuota",

@@ -1,3 +1,4 @@
+import json
 import os
 import re
 from io import BytesIO
@@ -8,7 +9,7 @@ from PIL import ExifTags, Image
 from sqlalchemy import func, text
 from werkzeug.security import generate_password_hash
 
-from app import create_app
+from app import create_app, geocoding
 from app.extensions import db
 from models import Tool
 from models.user import User
@@ -41,6 +42,44 @@ def app_config():
 def development_environment(monkeypatch):
     """Keeps a FLASK_ENVIRONMENT set in the shell from changing the apps the tests build"""
     monkeypatch.delenv("FLASK_ENVIRONMENT", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def no_geocoding_network(monkeypatch):
+    """Fails a test that would reach Nominatim, and forgets the time of the previous request"""
+
+    def refuse(request, timeout):
+        raise AssertionError("appel réseau vers Nominatim pendant un test")
+
+    monkeypatch.setattr(geocoding, "urlopen", refuse)
+    monkeypatch.setattr(geocoding, "_last_request_at", None)
+
+
+class FakeNominatim:
+    """Answers the app's searches with the results or the error a test chose"""
+
+    def __init__(self):
+        self.requests = []
+        self.error = None
+        self.found()
+
+    def found(self, latitude="46.81234", longitude="-71.20789"):
+        self.results = [{"lat": latitude, "lon": longitude, "address": {"house_number": "12"}}]
+
+    def urlopen(self, request, timeout):
+        self.requests.append(request)
+        if self.error:
+            raise self.error
+        return BytesIO(json.dumps(self.results).encode())
+
+
+@pytest.fixture
+def nominatim(monkeypatch):
+    """A fake Nominatim, which finds every address at 46.812, -71.208 until a test says otherwise"""
+    fake = FakeNominatim()
+    monkeypatch.setattr(geocoding, "urlopen", fake.urlopen)
+    monkeypatch.setattr(geocoding, "sleep", lambda seconds: None)
+    return fake
 
 
 @pytest.fixture

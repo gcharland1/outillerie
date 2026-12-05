@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row is-center">
+    <div class="col-12 col-8-md card">
+        <header>
+            <h3>Mon adresse</h3>
+        </header>
+        <form action="{{ url_for('profile.save_address') }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="civic_number">Numéro civique:</label>
+            <input type="text" id="civic_number" name="civic_number" value="{{ values.civic_number }}" required />
+
+            <label for="unit">Unité (facultatif):</label>
+            <input type="text" id="unit" name="unit" value="{{ values.unit }}" />
+
+            <label for="street">Rue:</label>
+            <input type="text" id="street" name="street" value="{{ values.street }}" required />
+
+            <label for="municipality">Municipalité:</label>
+            <input type="text" id="municipality" name="municipality" value="{{ values.municipality }}" autocomplete="address-level2" required />
+
+            <label for="province">Province:</label>
+            <select id="province" name="province">
+                {% for code, name in provinces %}
+                <option value="{{ code }}"{% if code == values.province %} selected{% endif %}>{{ name }}</option>
+                {% endfor %}
+            </select>
+
+            <label for="postal_code">Code postal:</label>
+            <input type="text" id="postal_code" name="postal_code" value="{{ values.postal_code }}" autocomplete="postal-code" required />
+
+            <div class="actions">
+                <a class="button" href="{{ url_for('profile.show') }}">Annuler</a>
+                <button type="submit" class="button primary">Enregistrer</button>
+            </div>
+        </form>
+        <p class="text-grey">© <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a></p>
+    </div>
+</div>
+{% endblock %}
