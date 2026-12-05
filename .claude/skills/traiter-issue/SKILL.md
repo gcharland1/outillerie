@@ -31,7 +31,7 @@ une seule branche, étapes 1 à 7 menées pour chacune, une seule question à la
 7. `openspec new change "<nom>"`.
 8. Créer `openspec/changes/<nom>/questions.md`, qui nomme d'abord les issues traitées, avec chaque
    inconnue qui bloque l'écriture d'une spec : acteurs, comportement attendu, périmètre, données et schéma,
-   interface, erreurs, sécurité.
+   interface, erreurs, sécurité. Ce que l'issue tranche, ou renvoie à plus tard, n'est pas une inconnue.
 
 ## 2. Déployer les agents
 
@@ -48,12 +48,14 @@ Format de réponse imposé, une entrée par question :
 ```
 Q : <question>
 Réponse : <réponse ou « inconnue »>
-Source : Sourced <fichier:ligne> | Inferred de <faits> | No basis
+Source : Issue « <passage cité> » | Sourced <fichier:ligne> | Inferred de <faits> | No basis
 Recommandation : <choix et pourquoi>
 Décision utilisateur requise : oui/non — <pourquoi>
 ```
 
-Les agents ajoutent les questions nouvelles qu'ils découvrent, au même format.
+Les agents ajoutent les questions nouvelles qu'ils découvrent, au même format. L'issue est lue en premier :
+une question qu'elle tranche a pour source le passage cité et pour décision « non », même si l'agent
+préférerait un autre choix.
 
 ## 3. Trier
 
@@ -64,6 +66,9 @@ Fusionner et dédoublonner les réponses dans `questions.md` :
 
 `Décidé par` :
 
+- `issue` : l'issue la tranche ; appliquée telle quelle. Seule une contradiction avec un ADR `accepted` ou une
+  impossibilité technique en fait une question `utilisateur`, qui cite le passage ; une préférence de l'agent
+  n'est jamais posée.
 - `dépôt` : réponse Sourced ; appliquée.
 - `convention` : réponse Inferred d'un ADR, d'une règle ou d'un motif existant ; appliquée, signalée à l'utilisateur.
 - `utilisateur` : choix produit, de périmètre, coûteux à défaire, ou No basis.
