@@ -59,8 +59,12 @@ encore prête : l'utilisateur retire ce préfixe pour la soumettre au tri. Un ti
 Un agent `Explore` par issue, en un seul message, chacun avec l'issue filtrée (les commentaires de tri
 compris : leurs questions et les réponses humaines sont des faits), le contexte de l'étape 1.4, les catégories
 d'inconnues de `/traiter-issue` étape 1.8, et les angles et le format de réponse de son étape 2. Lecture seule.
+Le message à l'agent ne lui suggère aucune question ni aucune remise en cause de l'issue : ce sont les angles
+et l'issue qui les font naître.
 
-Trier les réponses comme `/traiter-issue` étape 3 (`dépôt`, `convention`, `utilisateur`). Relever aussi :
+Trier les réponses comme `/traiter-issue` étape 3 (`issue`, `dépôt`, `convention`, `utilisateur`). Avant de
+publier, relire chaque question contre le corps et les commentaires humains : celle qu'ils tranchent, ou dont
+l'objet est renvoyé à plus tard, est retirée. Relever aussi :
 
 - les décisions qui demandent un ADR (critère de `/traiter-issue` étape 6.2) ;
 - une révision de schéma qui retire ou resserre (`DROP`, `NOT NULL`, renommage), que la livraison isole (ADR 0007).
